@@ -103,13 +103,21 @@
         </div>
       </section>
 
-      <section class="view session-view" id="view-game" aria-labelledby="session-title" hidden>
-        <div class="session-toolbar"><button class="button button-soft" type="button" data-action="exit-session">← 離開挑戰</button><div class="session-mode-label"><span>目前模式</span><strong id="session-mode-name">經典漫遊</strong></div><button class="button button-dark" id="pause-button" type="button" data-action="pause-session">Ⅱ 暫停</button></div>
-        <div class="session-stage panel"><div class="session-stage-top"><span class="session-stage-pill">遊戲測試區</span><span class="session-stage-dots">● ● ●</span></div><div class="session-placeholder-art" aria-hidden="true"><div class="placeholder-road"></div><div class="placeholder-character">🐥</div><div class="placeholder-tree">🌳</div></div><div class="session-message"><span class="section-kicker">GAMEPLAY PLACEHOLDER</span><h1 id="session-title">冒險即將開始！</h1><p>目前先完成大廳與操作介面。實際過馬路玩法、碰撞判定與計分系統尚未加入。</p><div class="session-actions"><button class="button button-primary" type="button" data-action="pause-session">暫停介面</button><button class="button button-outline" type="button" data-action="finish-session">測試結算畫面</button></div></div></div>
+      <section class="view session-view" id="view-game" aria-label="天天過馬路遊戲" hidden>
+        <div class="session-toolbar">
+          <button class="button button-soft" type="button" data-action="exit-session">← 離開挑戰</button>
+          <div class="session-mode-label"><span>目前模式</span><strong id="session-mode-name">經典漫遊</strong></div>
+          <div class="session-score"><span>前進步數</span><strong id="session-score">0</strong></div>
+          <button class="button button-dark" id="pause-button" type="button" data-action="pause-session">Ⅱ 暫停</button>
+        </div>
+        <section class="session-stage panel" id="game-stage" aria-label="遊戲場地">
+          <canvas id="game-canvas" aria-label="點擊畫面讓小雞往前跳，避開車輛"></canvas>
+          <div class="game-stage-hint"><span>點擊場地空白處或按空白鍵前進</span><span>方向鍵 ← → 可左右移動</span></div>
+        </section>
       </section>
 
       <section class="view result-view" id="view-result" aria-labelledby="result-title" hidden>
-        <div class="result-card panel"><span class="result-confetti" aria-hidden="true">✦　✧　✦</span><div class="result-medal" aria-hidden="true">🏅</div><span class="section-kicker">SESSION SUMMARY</span><h1 id="result-title">測試流程完成！</h1><p class="result-subtitle">這是大廳介面的結算預覽，尚未執行實際遊戲。</p><div class="result-score"><small>本次測試得分</small><strong id="result-score">0</strong><span>分</span></div><div class="result-detail"><span>選擇模式<strong id="result-mode">經典漫遊</strong></span><span>使用角色<strong id="result-character">小雞</strong></span></div><button class="button button-primary button-large" type="button" data-action="return-home">回到大廳</button></div>
+        <div class="result-card panel"><span class="result-confetti" aria-hidden="true">✦　✧　✦</span><div class="result-medal" aria-hidden="true">🐥</div><span class="section-kicker">ADVENTURE SUMMARY</span><h1 id="result-title">這趟冒險結束了！</h1><p class="result-subtitle" id="result-subtitle">再試一次，看看能不能走得更遠。</p><div class="result-score"><small>本次前進步數</small><strong id="result-score">0</strong><span>步</span></div><div class="result-detail"><span>選擇模式<strong id="result-mode">經典漫遊</strong></span><span>使用角色<strong id="result-character">小雞</strong></span></div><div class="result-actions"><button class="button button-primary button-large" type="button" data-action="restart-session">再玩一次</button><button class="button button-outline button-large" type="button" data-action="return-home">回到大廳</button></div></div>
       </section>
     </main>
 
@@ -126,7 +134,7 @@
 
   <div class="overlay" id="pause-overlay" hidden>
     <section class="pause-dialog panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-      <span class="pause-icon" aria-hidden="true">Ⅱ</span><span class="section-kicker">PAUSED</span><h2 id="pause-title">稍作休息</h2><p>測試流程已暫停，你可以繼續或回到大廳。</p><div class="pause-actions"><button class="button button-primary" type="button" data-action="resume-session">繼續</button><button class="button button-outline" type="button" data-action="exit-session">離開挑戰</button></div>
+      <span class="pause-icon" aria-hidden="true">Ⅱ</span><span class="section-kicker">PAUSED</span><h2 id="pause-title">稍作休息</h2><p>挑戰已暫停，你可以繼續前進或返回大廳。</p><div class="pause-actions"><button class="button button-primary" type="button" data-action="resume-session">繼續</button><button class="button button-outline" type="button" data-action="exit-session">離開挑戰</button></div>
     </section>
   </div>
 

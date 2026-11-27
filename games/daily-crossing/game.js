@@ -89,8 +89,10 @@
     soundButton: $("sound-button"),
     soundIcon: $("sound-icon"),
     sfxToggle: $("sfx-toggle"),
-    nicknameInput: $("nickname-input")
+    nicknameInput: $("nickname-input"),
+    gameCanvas: $("game-canvas")
   };
+  const gameContext = elements.gameCanvas ? elements.gameCanvas.getContext("2d") : null;
 
   // 狀態
   function createDefaultState() {
@@ -124,6 +126,18 @@
     }
   };
   let toastTimer = null;
+  const game = {
+    running: false,
+    frame: 0,
+    lastFrame: 0,
+    lastMove: 0,
+    rows: new Map(),
+    player: { x: 0, z: 0 },
+    cameraZ: 0,
+    width: 0,
+    height: 0,
+    pixelRatio: 1
+  };
 
   // 本機儲存
   function getDateKey() {
@@ -357,6 +371,7 @@
     $("settings-best").textContent = String(bestScore);
     $("nickname-input").value = state.nickname;
     $("session-mode-name").textContent = MODES[state.selectedMode].name;
+    $("session-score").textContent = String(state.sessionScore);
     $("result-mode").textContent = MODES[state.selectedMode].name;
     $("result-character").textContent = getCharacter(state.selectedCharacter).name;
     $("cloud-ranking-note").textContent = hub.enabled
@@ -372,6 +387,7 @@
     }
 
     document.body.classList.toggle("is-home", viewName === "home");
+    document.body.classList.toggle("is-playing", viewName === "game");
 
     elements.views.forEach(view => {
       if (view) {
@@ -456,6 +472,7 @@
     hub.submitted = false;
     elements.pauseOverlay.hidden = true;
     showView("game");
+    resetGameBoard();
     sound.start();
   }
 
@@ -464,8 +481,15 @@
       return;
     }
     state.isPaused = false;
+    game.lastFrame = 0;
     elements.pauseOverlay.hidden = true;
     sound.click();
+  }
+
+  function saveSessionScore() {
+    state.bestScore = Math.max(state.bestScore, state.sessionScore);
+    saveState();
+    submitScore(state.sessionScore);
   }
 
   function finishSession() {
@@ -475,18 +499,22 @@
 
     state.activeSession = false;
     state.isPaused = false;
+    stopGameBoard();
     elements.pauseOverlay.hidden = true;
-    submitScore(state.sessionScore);
+    saveSessionScore();
     $("result-score").textContent = String(state.sessionScore);
+    $("result-title").textContent = "這趟冒險結束了！";
+    $("result-subtitle").textContent = "前方車流太快了！再試一次，看看能不能走得更遠！";
     showView("result");
-    sound.success();
+    sound.pause();
   }
 
   function exitSession() {
     if (state.activeSession) {
-      submitScore(state.sessionScore);
+      saveSessionScore();
       state.activeSession = false;
       state.isPaused = false;
+      stopGameBoard();
     }
     elements.pauseOverlay.hidden = true;
     showView("home");
@@ -592,6 +620,331 @@
     applyAudioPreferences();
   }
 
+  // 小雞過馬路：畫布繪製、車輛移動與鏡頭跟隨。
+  function randomForRow(seed) {
+    const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+    return value - Math.floor(value);
+  }
+
+  function createGameRow(z) {
+    if (game.rows.has(z)) {
+      return game.rows.get(z);
+    }
+
+    const roll = randomForRow(z + 19);
+    const row = {
+      z,
+      type: z <= 0 || z % 6 === 0 || roll > 0.69 ? "grass" : "road",
+      cars: []
+    };
+
+    if (row.type === "road") {
+      const direction = randomForRow(z + 3) > 0.5 ? 1 : -1;
+      row.cars.push({
+        x: direction > 0 ? -6.4 : 6.4,
+        direction,
+        speed: 0.72 + randomForRow(z + 7) * 0.58,
+        color: ["#f07861", "#f5c45d", "#73b7d1", "#9c8bd0"][Math.floor(randomForRow(z + 11) * 4)]
+      });
+      if (randomForRow(z + 15) > 0.48) {
+        const secondDirection = -direction;
+        row.cars.push({
+          x: secondDirection > 0 ? -6.8 : 6.8,
+          direction: secondDirection,
+          speed: 0.62 + randomForRow(z + 23) * 0.5,
+          color: ["#e98b59", "#7ab77b", "#8dadd8"][Math.floor(randomForRow(z + 29) * 3)]
+        });
+      }
+    }
+
+    game.rows.set(z, row);
+    return row;
+  }
+
+  function resizeGameCanvas() {
+    if (!elements.gameCanvas || !gameContext) {
+      return;
+    }
+
+    const rect = elements.gameCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      return;
+    }
+    game.width = rect.width;
+    game.height = rect.height;
+    game.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    elements.gameCanvas.width = Math.round(game.width * game.pixelRatio);
+    elements.gameCanvas.height = Math.round(game.height * game.pixelRatio);
+    gameContext.setTransform(game.pixelRatio, 0, 0, game.pixelRatio, 0, 0);
+    drawGameScene(performance.now());
+  }
+
+  function resetGameBoard() {
+    game.rows.clear();
+    game.player = { x: 0, z: 0 };
+    game.cameraZ = 0;
+    game.lastFrame = 0;
+    game.lastMove = 0;
+    game.running = true;
+    for (let z = -3; z <= 15; z += 1) {
+      createGameRow(z);
+    }
+    resizeGameCanvas();
+    game.frame = window.requestAnimationFrame(gameLoop);
+    $("session-score").textContent = "0";
+  }
+
+  function stopGameBoard() {
+    game.running = false;
+    if (game.frame) {
+      window.cancelAnimationFrame(game.frame);
+      game.frame = 0;
+    }
+  }
+
+  function movePlayer(dx = 0, forward = true) {
+    if (!game.running || !state.activeSession || state.isPaused) {
+      return;
+    }
+    const now = performance.now();
+    if (now - game.lastMove < 115) {
+      return;
+    }
+
+    const nextX = Math.max(-4, Math.min(4, game.player.x + dx));
+    if (nextX === game.player.x && !forward) {
+      return;
+    }
+    game.player.x = nextX;
+    if (forward) {
+      game.player.z += 1;
+      createGameRow(game.player.z + 10);
+      state.sessionScore = Math.max(0, game.player.z);
+      $("session-score").textContent = String(state.sessionScore);
+    }
+    game.lastMove = now;
+    game.player.hopAt = now;
+    sound.click();
+  }
+
+  function drawCar(ctx, car, y, rowHeight, unit) {
+    const centerX = game.width / 2 + car.x * unit;
+    const carWidth = unit * 1.46;
+    const carHeight = rowHeight * 0.58;
+    const left = centerX - carWidth / 2;
+    const top = y + (rowHeight - carHeight) / 2;
+
+    ctx.fillStyle = "rgba(34, 48, 42, .19)";
+    ctx.fillRect(left + 3, top + carHeight - 3, carWidth, 7);
+    ctx.fillStyle = "#36434a";
+    ctx.fillRect(left + carWidth * 0.16, top + carHeight - 3, carWidth * 0.2, 8);
+    ctx.fillRect(left + carWidth * 0.66, top + carHeight - 3, carWidth * 0.2, 8);
+    ctx.fillStyle = car.color;
+    ctx.beginPath();
+    ctx.roundRect(left, top, carWidth, carHeight, 9);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.68)";
+    ctx.beginPath();
+    ctx.roundRect(left + carWidth * 0.24, top + 5, carWidth * 0.52, carHeight * 0.38, 5);
+    ctx.fill();
+    ctx.fillStyle = "rgba(38, 54, 52, .2)";
+    ctx.fillRect(left + carWidth * 0.1, top + carHeight * 0.72, carWidth * 0.8, 2);
+  }
+
+  function drawGameScene(timestamp) {
+    if (!gameContext || !game.width || !game.height) {
+      return;
+    }
+    const ctx = gameContext;
+    const width = game.width;
+    const height = game.height;
+    const rowHeight = Math.max(43, Math.min(62, height / 9.5));
+    const unit = width / 11;
+    const anchorY = height * 0.72;
+    const camera = game.cameraZ;
+
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, "#bfe3ef");
+    sky.addColorStop(0.44, "#e1f0e2");
+    sky.addColorStop(1, "#a8d49a");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = "rgba(255,255,255,.58)";
+    ctx.beginPath();
+    ctx.arc(width * 0.82, height * 0.16, Math.min(34, width * 0.035), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.52)";
+    for (const cloud of [{ x: 0.18, y: 0.18 }, { x: 0.52, y: 0.11 }]) {
+      const cx = width * cloud.x;
+      const cy = height * cloud.y;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+      ctx.arc(cx + 14, cy - 5, 16, 0, Math.PI * 2);
+      ctx.arc(cx + 31, cy, 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const firstRow = Math.floor(camera) + 10;
+    const lastRow = Math.floor(camera) - 3;
+    for (let z = firstRow; z >= lastRow; z -= 1) {
+      const row = createGameRow(z);
+      const y = anchorY - (z - camera) * rowHeight;
+      if (y > height || y + rowHeight < 0) {
+        continue;
+      }
+
+      if (row.type === "road") {
+        ctx.fillStyle = "#5d6b70";
+        ctx.fillRect(0, y, width, rowHeight);
+        ctx.fillStyle = "#46555a";
+        ctx.fillRect(0, y, width, 4);
+        ctx.fillRect(0, y + rowHeight - 4, width, 4);
+        ctx.fillStyle = "rgba(248,230,177,.9)";
+        const dashWidth = Math.max(25, unit * 0.48);
+        for (let x = -dashWidth; x < width + dashWidth; x += dashWidth * 2.1) {
+          ctx.fillRect(x, y + rowHeight * 0.49, dashWidth, 3);
+        }
+        row.cars.forEach(car => drawCar(ctx, car, y, rowHeight, unit));
+      } else {
+        const grass = ctx.createLinearGradient(0, y, 0, y + rowHeight);
+        grass.addColorStop(0, z % 2 ? "#91ce83" : "#9bd58c");
+        grass.addColorStop(1, "#80c477");
+        ctx.fillStyle = grass;
+        ctx.fillRect(0, y, width, rowHeight);
+        ctx.strokeStyle = "rgba(63,133,68,.12)";
+        ctx.lineWidth = 1;
+        for (let x = 0; x < width; x += unit) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + rowHeight);
+          ctx.stroke();
+        }
+        if (z > 0 && z % 3 === 1) {
+          ctx.font = `${Math.round(rowHeight * 0.62)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillText("🌳", width * 0.08, y + rowHeight * 0.78);
+          ctx.fillText("🌳", width * 0.92, y + rowHeight * 0.78);
+        } else {
+          ctx.fillStyle = "rgba(55,125,62,.22)";
+          for (let i = 0; i < 13; i += 1) {
+            const x = randomForRow(z * 31 + i) * width;
+            const dotY = y + randomForRow(z * 17 + i) * rowHeight;
+            ctx.fillRect(x, dotY, 2, 3);
+          }
+        }
+      }
+    }
+
+    const hopProgress = game.player.hopAt ? Math.min(1, (timestamp - game.player.hopAt) / 190) : 1;
+    const hopOffset = hopProgress < 1 ? Math.sin(hopProgress * Math.PI) * rowHeight * 0.46 : 0;
+    const playerX = width / 2 + game.player.x * unit;
+    const playerY = anchorY + (camera - game.player.z) * rowHeight + rowHeight * 0.8 - hopOffset;
+    const groundY = anchorY + (camera - game.player.z) * rowHeight + rowHeight * 0.9;
+    ctx.fillStyle = "rgba(37,67,41,.2)";
+    ctx.beginPath();
+    ctx.ellipse(playerX, groundY, unit * 0.23, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const character = getCharacter(state.selectedCharacter);
+    if (character.id === "chick") {
+      const birdScale = rowHeight / 58;
+      ctx.save();
+      ctx.translate(playerX, playerY);
+      ctx.scale(birdScale, birdScale);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.fillStyle = "#f8bd37";
+      ctx.strokeStyle = "#d99a2d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, -19, 15, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffd34f";
+      ctx.beginPath();
+      ctx.arc(-1, -34, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff0a2";
+      ctx.beginPath();
+      ctx.ellipse(-12, -19, 7, 9, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(9, -19, 6, 8, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ee775c";
+      ctx.beginPath();
+      ctx.arc(-7, -45, 4, 0, Math.PI * 2);
+      ctx.arc(0, -47, 4.5, 0, Math.PI * 2);
+      ctx.arc(6, -44, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#27332d";
+      ctx.beginPath();
+      ctx.arc(3, -36, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ef9650";
+      ctx.beginPath();
+      ctx.moveTo(8, -32);
+      ctx.lineTo(18, -29);
+      ctx.lineTo(8, -26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#e58a43";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-5, -4);
+      ctx.lineTo(-6, 2);
+      ctx.moveTo(6, -4);
+      ctx.lineTo(7, 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-10, 2);
+      ctx.lineTo(-3, 2);
+      ctx.moveTo(3, 2);
+      ctx.lineTo(10, 2);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.font = `${Math.round(rowHeight * 0.82)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(character.emoji, playerX, playerY);
+    }
+  }
+
+  function gameLoop(timestamp) {
+    if (!game.running) {
+      return;
+    }
+    const delta = game.lastFrame ? Math.min((timestamp - game.lastFrame) / 1000, 0.045) : 0;
+    game.lastFrame = timestamp;
+
+    if (state.activeSession && !state.isPaused) {
+      for (const row of game.rows.values()) {
+        for (const car of row.cars) {
+          car.x += car.direction * car.speed * delta;
+          if (car.x > 6.9) car.x = -6.9;
+          if (car.x < -6.9) car.x = 6.9;
+        }
+      }
+      game.cameraZ += (game.player.z - game.cameraZ) * Math.min(1, delta * 9);
+      const currentRow = createGameRow(game.player.z);
+      if (currentRow.cars.some(car => Math.abs(car.x - game.player.x) < 0.57)) {
+        finishSession();
+        return;
+      }
+      for (const z of game.rows.keys()) {
+        if (z < game.player.z - 5) game.rows.delete(z);
+      }
+    }
+
+    drawGameScene(timestamp);
+    if (game.running) {
+      game.frame = window.requestAnimationFrame(gameLoop);
+    }
+  }
+
   // 輸入
   function handleClick(event) {
     const viewButton = event.target.closest("[data-view]");
@@ -627,6 +980,7 @@
 
     switch (actionButton.dataset.action) {
       case "start-game":
+      case "restart-session":
         startSession();
         break;
       case "toggle-sfx":
@@ -643,9 +997,6 @@
         break;
       case "resume-session":
         resumeSession();
-        break;
-      case "finish-session":
-        finishSession();
         break;
       case "exit-session":
         exitSession();
@@ -673,17 +1024,27 @@
       } else {
         showView("home");
       }
+      return;
     }
 
     if ((event.key === "p" || event.key === "P") && state.activeSession) {
-      if (state.isPaused) {
-        resumeSession();
-      } else {
-        pause();
-      }
+      if (state.isPaused) resumeSession();
+      else pause();
+      return;
     }
 
-    if (event.code === "Space" && !state.activeSession && !event.repeat) {
+    if (state.activeSession && !state.isPaused && !event.repeat) {
+      if (["ArrowUp", " "].includes(event.key) || event.code === "Space") {
+        event.preventDefault();
+        movePlayer(0, true);
+      } else if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
+        event.preventDefault();
+        movePlayer(-1, false);
+      } else if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        movePlayer(1, false);
+      }
+    } else if (event.code === "Space" && !state.activeSession && !event.repeat) {
       const homeView = $("view-home");
       if (homeView && !homeView.hidden) {
         event.preventDefault();
@@ -693,6 +1054,7 @@
   }
 
   function handlePageHide() {
+    stopGameBoard();
     submitScore(state.sessionScore);
     if (typeof hub.unsubscribe === "function") {
       try {
@@ -714,6 +1076,13 @@
 
     document.addEventListener("click", handleClick);
     document.addEventListener("keydown", handleKeydown);
+    if (elements.gameCanvas) {
+      elements.gameCanvas.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        movePlayer(0, true);
+      });
+    }
+    window.addEventListener("resize", resizeGameCanvas);
     window.addEventListener("pagehide", handlePageHide);
   }
 
