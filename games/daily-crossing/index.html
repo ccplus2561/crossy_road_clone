@@ -38,29 +38,24 @@
     <main id="app-main">
       <section class="view is-active" id="view-home" aria-labelledby="home-title">
         <div class="hero-grid">
-          <section class="hero-copy panel">
-            <div class="eyebrow"><span class="eyebrow-dot"></span> 今日也來冒險吧</div>
+          <section class="hero-copy" aria-label="遊戲大廳">
             <h1 id="home-title">天天過馬路<span>！</span></h1>
-            <p class="hero-description">穿越車流、河流與各種奇妙地形，收集可愛夥伴，挑戰自己的紀錄。</p>
+            <p class="hero-description">躲開車流、穿越河流，挑戰自己的最高紀錄！</p>
 
             <div class="selected-mode-chip">
               <span class="mode-chip-icon" aria-hidden="true">🛣️</span>
-              <span><small>目前選擇模式</small><strong id="selected-mode-name">經典漫遊</strong></span>
-              <button class="text-button" type="button" data-view="modes">更換</button>
+              <span><small>目前遊戲模式</small><strong id="selected-mode-name">經典漫遊</strong></span>
+              <button class="text-button" type="button" data-view="modes">切換模式</button>
             </div>
 
             <div class="hero-actions">
               <button class="button button-primary button-large" type="button" data-action="start-game">
                 <span class="button-play-icon" aria-hidden="true">▶</span> 開始挑戰
               </button>
-              <button class="button button-soft button-large" id="daily-button" type="button" data-action="claim-daily">
-                <span aria-hidden="true">🎁</span> <span id="daily-button-label">領取每日獎勵</span>
-              </button>
             </div>
-            <div class="hero-footnote"><span aria-hidden="true">✦</span> 簡單上手，無限挑戰你的反應力</div>
           </section>
 
-          <section class="hero-art panel" aria-label="遊戲場景示意">
+          <section class="hero-art" aria-label="過馬路遊戲場景背景">
             <div class="art-topline"><span>WORLD 01</span><span class="live-dot"></span><span>街區探險</span></div>
             <div class="pixel-world" aria-hidden="true">
               <div class="world-cloud cloud-one"></div>
@@ -79,41 +74,6 @@
             <div class="art-caption"><span class="caption-stamp">NEW</span><strong>下一站，未知的冒險！</strong><span>→</span></div>
           </section>
         </div>
-
-        <section class="stats-row" aria-label="玩家資料">
-          <article class="stat-card"><span class="stat-icon stat-icon-orange">🏆</span><span><small>本機最高紀錄</small><strong id="best-score-home">0 <em>分</em></strong></span></article>
-          <article class="stat-card"><span class="stat-icon stat-icon-green">🧸</span><span><small>已收藏角色</small><strong id="owned-count-home">1 <em>位</em></strong></span></article>
-          <article class="stat-card"><span class="stat-icon stat-icon-blue">🎯</span><span><small>冒險模式</small><strong>3 <em>種</em></strong></span></article>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading"><div><span class="section-kicker">DISCOVER</span><h2>大廳探索</h2></div><span class="section-note">選擇你的下一個目標</span></div>
-          <div class="feature-grid">
-            <button class="feature-card feature-characters" type="button" data-view="characters">
-              <span class="feature-art" aria-hidden="true">🐤</span><span class="feature-text"><strong>角色圖鑑</strong><small>收集更多可愛夥伴</small></span><span class="feature-arrow">↗</span>
-            </button>
-            <button class="feature-card feature-missions" type="button" data-view="missions">
-              <span class="feature-art" aria-hidden="true">📋</span><span class="feature-text"><strong>每日任務</strong><small>完成目標領取獎勵</small></span><span class="feature-arrow">↗</span>
-            </button>
-            <button class="feature-card feature-ranking" type="button" data-view="ranking">
-              <span class="feature-art" aria-hidden="true">🥇</span><span class="feature-text"><strong>排行榜</strong><small>看看自己的最佳紀錄</small></span><span class="feature-arrow">↗</span>
-            </button>
-          </div>
-        </section>
-
-        <section class="home-bottom-grid">
-          <article class="daily-card panel">
-            <div class="daily-illustration" aria-hidden="true"><span>🎁</span><i></i></div>
-            <div class="daily-copy"><span class="section-kicker">DAILY BONUS</span><h3>每日登入禮</h3><p>今天登入就能獲得 <strong>80 枚金幣</strong>，記得來領取！</p></div>
-            <button class="button button-small button-dark" type="button" data-action="claim-daily">立即領取</button>
-          </article>
-          <article class="record-card panel">
-            <div class="record-card-head"><span class="section-kicker">YOUR RECORD</span><span class="record-medal">★</span></div>
-            <div class="record-score"><strong id="best-score-card">0</strong><span>BEST SCORE</span></div>
-            <p id="record-hint">開始你的第一場挑戰，留下紀錄吧！</p>
-            <button class="text-button" type="button" data-view="ranking">查看紀錄 <span>→</span></button>
-          </article>
-        </section>
       </section>
 
       <section class="view" id="view-modes" aria-labelledby="modes-title" hidden>

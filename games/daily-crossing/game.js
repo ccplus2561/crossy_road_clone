@@ -5,7 +5,6 @@
   const GAME_ID = "daily-crossing";
   const STORAGE_KEY = "dailyCrossing.v1";
   const DEFAULT_NICKNAME = "旅人";
-  const DAILY_REWARD = 80;
   const MODES = {
     classic: {
       name: "經典漫遊",
@@ -109,7 +108,6 @@
       selectedCharacter: "chick",
       unlockedCharacters: ["chick"],
       bestScore: 0,
-      dailyClaimDate: "",
       claimedMissions: [],
       viewedCharacters: false,
       settings: {
@@ -183,9 +181,6 @@
       if (Number.isFinite(saved.bestScore)) {
         state.bestScore = Math.max(0, Math.floor(saved.bestScore));
       }
-      if (typeof saved.dailyClaimDate === "string") {
-        state.dailyClaimDate = saved.dailyClaimDate;
-      }
       if (Array.isArray(saved.claimedMissions)) {
         state.claimedMissions = saved.claimedMissions.filter(id =>
           MISSIONS.some(mission => mission.id === id)
@@ -209,7 +204,6 @@
         selectedCharacter: state.selectedCharacter,
         unlockedCharacters: state.unlockedCharacters,
         bestScore: state.bestScore,
-        dailyClaimDate: state.dailyClaimDate,
         claimedMissions: state.claimedMissions,
         viewedCharacters: state.viewedCharacters,
         settings: state.settings
@@ -376,17 +370,9 @@
   function renderHUD() {
     const characterCount = state.unlockedCharacters.length;
     const bestScore = getBestScore();
-    const todayClaimed = state.dailyClaimDate === getDateKey();
     $("coin-count").textContent = String(state.coins);
     $("coin-count-characters").textContent = String(state.coins);
     $("player-name-top").textContent = state.nickname;
-    $("best-score-home").innerHTML = `${state.bestScore} <em>分</em>`;
-    $("best-score-card").textContent = String(bestScore);
-    $("owned-count-home").innerHTML = `${characterCount} <em>位</em>`;
-    $("record-hint").textContent = bestScore > 0 ? "繼續挑戰，看看能不能再刷新紀錄！" : "開始你的第一場挑戰，留下紀錄吧！";
-    $("daily-button-label").textContent = todayClaimed ? "今日已領取" : "領取每日獎勵";
-    $("daily-button").disabled = todayClaimed;
-    $("daily-button").classList.toggle("is-claimed", todayClaimed);
     $("collection-count").textContent = String(characterCount);
     $("collection-total").textContent = String(CHARACTERS.length);
     $("collection-progress-bar").className = `progress-${characterCount}`;
@@ -414,6 +400,8 @@
       return;
     }
 
+    document.body.classList.toggle("is-home", viewName === "home");
+
     elements.views.forEach(view => {
       if (view) {
         const isActive = view.id === `view-${viewName}`;
@@ -434,7 +422,7 @@
       saveState();
     }
     renderAll();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo(0, 0);
   }
 
   function chooseMode(modeId) {
@@ -473,20 +461,6 @@
     state.selectedCharacter = character.id;
     saveState();
     renderAll();
-  }
-
-  function claimDailyReward() {
-    if (state.dailyClaimDate === getDateKey()) {
-      showToast("今天的每日獎勵已經領取囉！");
-      return;
-    }
-
-    state.dailyClaimDate = getDateKey();
-    state.coins += DAILY_REWARD;
-    saveState();
-    renderAll();
-    sound.reward();
-    showToast(`領取成功！獲得 ${DAILY_REWARD} 枚金幣。`);
   }
 
   function getMissionProgress(mission) {
@@ -706,9 +680,6 @@
     switch (actionButton.dataset.action) {
       case "start-game":
         startSession();
-        break;
-      case "claim-daily":
-        claimDailyReward();
         break;
       case "toggle-sfx":
         toggleSound();

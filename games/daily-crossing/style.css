@@ -206,3 +206,389 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .collection-progress i.progress-4 { width: 100%; }
 .mission-progress-fill { width: 0; height: 100%; display: block; border-radius: inherit; background: #7db283; }
 .mission-progress-fill.is-complete { width: 100%; }
+
+
+/* 全螢幕主大廳：遊戲場景作為背景，操作區固定在左下。 */
+body.is-home {
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  background: #91c982;
+}
+
+body.is-home .app-shell {
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body.is-home .topbar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  min-height: 82px;
+  padding: 0 clamp(20px, 4vw, 64px);
+  background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.56) 72%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+body.is-home #view-home {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+body.is-home #view-home::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(20,48,35,.08), transparent 58%),
+              linear-gradient(0deg, rgba(21,42,34,.13), transparent 40%);
+}
+
+body.is-home #view-home .hero-grid {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+body.is-home #view-home .hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #a8d89a;
+  box-shadow: none;
+}
+
+body.is-home #view-home .art-topline,
+body.is-home #view-home .art-caption {
+  display: none;
+}
+
+body.is-home #view-home .pixel-world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body.is-home #view-home .hero-copy {
+  position: absolute;
+  left: clamp(24px, 5vw, 82px);
+  bottom: clamp(28px, 5vh, 64px);
+  z-index: 5;
+  width: min(570px, 48vw);
+  min-height: 0;
+  padding: clamp(24px, 3vw, 38px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: visible;
+  border: 1px solid rgba(255,255,255,.78);
+  border-radius: 28px;
+  background: rgba(255,255,255,.91);
+  box-shadow: 0 22px 70px rgba(35,63,39,.2);
+  backdrop-filter: blur(14px);
+}
+
+body.is-home #view-home .hero-copy::after {
+  display: none;
+}
+
+body.is-home #view-home .hero-copy h1 {
+  margin: 0 0 14px;
+  font-size: clamp(48px, 5.2vw, 70px);
+  line-height: 1.08;
+  letter-spacing: -.055em;
+}
+
+body.is-home #view-home .hero-description {
+  max-width: 100%;
+  margin: 0;
+  color: #536159;
+  font-size: clamp(17px, 1.45vw, 21px);
+  line-height: 1.65;
+  font-weight: 600;
+}
+
+body.is-home #view-home .selected-mode-chip {
+  width: min(100%, 365px);
+  min-height: 70px;
+  margin-top: 24px;
+  padding: 12px 15px;
+  gap: 14px;
+  border-radius: 17px;
+  background: rgba(248,251,246,.96);
+}
+
+body.is-home #view-home .mode-chip-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  font-size: 24px;
+}
+
+body.is-home #view-home .selected-mode-chip small {
+  font-size: 12px;
+}
+
+body.is-home #view-home .selected-mode-chip strong {
+  font-size: 17px;
+}
+
+body.is-home #view-home .text-button {
+  font-size: 15px;
+}
+
+body.is-home #view-home .hero-actions {
+  width: min(100%, 365px);
+  margin-top: 22px;
+}
+
+body.is-home #view-home .button-large {
+  width: 100%;
+  min-height: 66px;
+  padding: 0 28px;
+  border-radius: 17px;
+  font-size: 21px;
+}
+
+body.is-home #view-home .button-play-icon {
+  width: 27px;
+  height: 27px;
+  font-size: 13px;
+}
+
+body.is-home .footer-note,
+body.is-home .stats-row,
+body.is-home .section-block,
+body.is-home .home-bottom-grid {
+  display: none !important;
+}
+
+body.is-home .bottom-nav {
+  display: none;
+}
+
+body.is-home .toast {
+  bottom: 28px;
+}
+
+/* 背景場景放大，讓道路與主角在全螢幕中清楚可見。 */
+body.is-home #view-home .car {
+  width: clamp(48px, 5vw, 76px);
+  height: clamp(27px, 2.8vw, 42px);
+  border-width: 4px;
+  border-radius: 10px 13px 7px 7px;
+}
+
+body.is-home #view-home .hero-chicken {
+  width: clamp(52px, 5.2vw, 78px);
+  height: clamp(58px, 5.8vw, 88px);
+  border-width: 4px;
+  border-radius: 17px 17px 13px 13px;
+  transform: scale(1.12) rotate(-4deg);
+  transform-origin: center;
+}
+
+body.is-home #view-home .hero-chicken::before {
+  left: 8px;
+  top: -17px;
+  width: 31px;
+  height: 22px;
+  border-width: 3px;
+}
+
+body.is-home #view-home .chicken-comb {
+  left: 17px;
+  top: -22px;
+  width: 9px;
+  height: 10px;
+  box-shadow: 8px -2px #ee795e;
+}
+
+body.is-home #view-home .chicken-eye {
+  right: 11px;
+  top: 8px;
+  width: 5px;
+  height: 5px;
+}
+
+body.is-home #view-home .chicken-beak {
+  right: -9px;
+  top: 15px;
+  width: 13px;
+  height: 10px;
+}
+
+body.is-home #view-home .chicken-wing {
+  left: -9px;
+  top: 21px;
+  width: 16px;
+  height: 21px;
+}
+
+@media (max-width: 850px) and (min-width: 621px) {
+  body.is-home .topbar {
+    min-height: 74px;
+    padding: 0 24px;
+  }
+  body.is-home #view-home .hero-copy {
+    left: 28px;
+    bottom: 30px;
+    width: min(520px, 62vw);
+    padding: 25px;
+  }
+  body.is-home #view-home .hero-copy h1 {
+    font-size: clamp(43px, 6vw, 58px);
+  }
+  body.is-home #view-home .hero-description {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 620px) {
+  body.is-home {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  body.is-home .app-shell {
+    width: 100%;
+    height: 100dvh;
+    padding: 0;
+  }
+  body.is-home .topbar {
+    min-height: 68px;
+    padding: 0 13px;
+    gap: 6px;
+    background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.58) 78%, transparent);
+  }
+  body.is-home .brand {
+    gap: 8px;
+  }
+  body.is-home .brand-mark {
+    width: 34px;
+    height: 34px;
+    padding: 7px 6px;
+  }
+  body.is-home .brand-mark span {
+    height: 18px;
+  }
+  body.is-home .brand-copy strong {
+    font-size: 14px;
+  }
+  body.is-home .brand-copy small {
+    font-size: 7px;
+  }
+  body.is-home .topbar-actions {
+    gap: 5px;
+  }
+  body.is-home .wallet-pill {
+    padding: 7px 9px;
+  }
+  body.is-home .profile-button {
+    padding: 2px;
+  }
+  body.is-home .profile-avatar {
+    width: 31px;
+    height: 31px;
+  }
+  body.is-home #view-home .hero-copy {
+    left: 13px;
+    right: 13px;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 58dvh;
+    padding: 20px 18px;
+    border-radius: 22px;
+  }
+  body.is-home #view-home .hero-copy h1 {
+    margin-bottom: 9px;
+    font-size: clamp(36px, 10vw, 47px);
+  }
+  body.is-home #view-home .hero-description {
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  body.is-home #view-home .selected-mode-chip {
+    width: 100%;
+    min-height: 60px;
+    margin-top: 15px;
+    padding: 8px 10px;
+    gap: 9px;
+  }
+  body.is-home #view-home .mode-chip-icon {
+    width: 39px;
+    height: 39px;
+    flex: 0 0 39px;
+    font-size: 20px;
+  }
+  body.is-home #view-home .selected-mode-chip small {
+    font-size: 10px;
+  }
+  body.is-home #view-home .selected-mode-chip strong {
+    font-size: 14px;
+  }
+  body.is-home #view-home .text-button {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  body.is-home #view-home .hero-actions {
+    width: 100%;
+    margin-top: 16px;
+  }
+  body.is-home #view-home .button-large {
+    min-height: 58px;
+    font-size: 19px;
+  }
+  body.is-home #view-home .hero-chicken {
+    transform: scale(.88) rotate(-4deg);
+  }
+  body.is-home .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    min-height: calc(66px + env(safe-area-inset-bottom));
+    padding: 7px 10px calc(7px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-top: 1px solid rgba(255,255,255,.7);
+    background: rgba(255,255,255,.93);
+    backdrop-filter: blur(12px);
+  }
+  body.is-home .toast {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+}
