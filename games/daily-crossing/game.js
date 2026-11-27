@@ -24,29 +24,25 @@
       id: "chick",
       name: "小雞",
       emoji: "🐥",
-      description: "勇敢又好奇的新手夥伴。",
-      price: 0
+      description: "勇敢又好奇的新手夥伴。"
     },
     {
       id: "turtle",
       name: "慢慢龜",
       emoji: "🐢",
-      description: "步調穩定，悠閒派代表。",
-      price: 200
+      description: "步調穩定，悠閒派代表。"
     },
     {
       id: "fox",
       name: "森林狐",
       emoji: "🦊",
-      description: "機靈敏捷的森林旅伴。",
-      price: 400
+      description: "機靈敏捷的森林旅伴。"
     },
     {
       id: "robot",
       name: "方塊機器人",
       emoji: "🤖",
-      description: "來自遠方的機械小夥伴。",
-      price: 650
+      description: "來自遠方的機械小夥伴。"
     }
   ];
   const MISSIONS = [
@@ -54,7 +50,6 @@
       id: "welcome",
       title: "每日簽到",
       description: "來到大廳，準備開始今天的冒險。",
-      reward: 30,
       icon: "☀️",
       progressKey: "welcome"
     },
@@ -62,7 +57,6 @@
       id: "catalog",
       title: "認識新夥伴",
       description: "前往角色圖鑑看看有哪些可愛夥伴。",
-      reward: 25,
       icon: "🐾",
       progressKey: "catalog"
     },
@@ -70,7 +64,6 @@
       id: "nickname",
       title: "建立冒險者名片",
       description: "設定一個專屬於你的玩家暱稱。",
-      reward: 35,
       icon: "🪪",
       progressKey: "nickname"
     }
@@ -102,13 +95,11 @@
   // 狀態
   function createDefaultState() {
     return {
-      coins: 320,
       nickname: DEFAULT_NICKNAME,
       selectedMode: "classic",
       selectedCharacter: "chick",
-      unlockedCharacters: ["chick"],
       bestScore: 0,
-      claimedMissions: [],
+      completedMissions: [],
       viewedCharacters: false,
       settings: {
         sfx: true
@@ -155,9 +146,6 @@
         return;
       }
 
-      if (Number.isFinite(saved.coins)) {
-        state.coins = Math.max(0, Math.floor(saved.coins));
-      }
       if (typeof saved.nickname === "string" && saved.nickname.trim()) {
         state.nickname = saved.nickname.trim().slice(0, 12);
       }
@@ -167,22 +155,14 @@
       if (CHARACTERS.some(character => character.id === saved.selectedCharacter)) {
         state.selectedCharacter = saved.selectedCharacter;
       }
-      if (Array.isArray(saved.unlockedCharacters)) {
-        state.unlockedCharacters = saved.unlockedCharacters.filter(id =>
-          CHARACTERS.some(character => character.id === id)
-        );
-      }
-      if (!state.unlockedCharacters.includes("chick")) {
-        state.unlockedCharacters.unshift("chick");
-      }
-      if (!state.unlockedCharacters.includes(state.selectedCharacter)) {
-        state.selectedCharacter = "chick";
-      }
       if (Number.isFinite(saved.bestScore)) {
         state.bestScore = Math.max(0, Math.floor(saved.bestScore));
       }
-      if (Array.isArray(saved.claimedMissions)) {
-        state.claimedMissions = saved.claimedMissions.filter(id =>
+      const savedMissions = Array.isArray(saved.completedMissions)
+        ? saved.completedMissions
+        : saved.claimedMissions;
+      if (Array.isArray(savedMissions)) {
+        state.completedMissions = savedMissions.filter(id =>
           MISSIONS.some(mission => mission.id === id)
         );
       }
@@ -198,13 +178,11 @@
   function saveState() {
     try {
       const saved = {
-        coins: state.coins,
         nickname: state.nickname,
         selectedMode: state.selectedMode,
         selectedCharacter: state.selectedCharacter,
-        unlockedCharacters: state.unlockedCharacters,
         bestScore: state.bestScore,
-        claimedMissions: state.claimedMissions,
+        completedMissions: state.completedMissions,
         viewedCharacters: state.viewedCharacters,
         settings: state.settings
       };
@@ -368,20 +346,13 @@
   }
 
   function renderHUD() {
-    const characterCount = state.unlockedCharacters.length;
+    const characterCount = CHARACTERS.length;
     const bestScore = getBestScore();
-    $("coin-count").textContent = String(state.coins);
-    $("coin-count-characters").textContent = String(state.coins);
-    $("player-name-top").textContent = state.nickname;
-    $("collection-count").textContent = String(characterCount);
-    $("collection-total").textContent = String(CHARACTERS.length);
-    $("collection-progress-bar").className = `progress-${characterCount}`;
     $("ranking-best").innerHTML = `${bestScore} <em>分</em>`;
     $("ranking-player-name").textContent = state.nickname;
     $("ranking-row-name").textContent = state.nickname;
     $("ranking-row-score").textContent = String(bestScore);
     $("today-label").textContent = getDateKey().replaceAll("-", "/");
-    $("settings-coins").textContent = String(state.coins);
     $("settings-characters").textContent = String(characterCount);
     $("settings-best").textContent = String(bestScore);
     $("nickname-input").value = state.nickname;
@@ -440,27 +411,11 @@
 
   function chooseCharacter(characterId) {
     const character = getCharacter(characterId);
-    const isUnlocked = state.unlockedCharacters.includes(character.id);
-
-    if (!isUnlocked) {
-      if (state.coins < character.price) {
-        showToast("金幣不足，再完成任務或領取每日獎勵吧！");
-        sound.click();
-        return;
-      }
-
-      state.coins -= character.price;
-      state.unlockedCharacters.push(character.id);
-      sound.unlock();
-      showToast(`成功解鎖「${character.name}」！`);
-    } else {
-      sound.click();
-      showToast(`已選擇「${character.name}」作為夥伴。`);
-    }
-
     state.selectedCharacter = character.id;
     saveState();
     renderAll();
+    sound.click();
+    showToast(`已選擇「${character.name}」作為夥伴。`);
   }
 
   function getMissionProgress(mission) {
@@ -477,22 +432,21 @@
     return MISSIONS.filter(mission => isMissionComplete(mission)).length;
   }
 
-  function claimMission(missionId) {
+  function completeMission(missionId) {
     const mission = MISSIONS.find(item => item.id === missionId);
-    if (!mission || state.claimedMissions.includes(missionId)) {
+    if (!mission || state.completedMissions.includes(missionId)) {
       return;
     }
     if (!isMissionComplete(mission)) {
-      showToast("完成任務條件後就能領取獎勵！");
+      showToast("先完成任務條件，再標記完成。");
       return;
     }
 
-    state.claimedMissions.push(missionId);
-    state.coins += mission.reward;
+    state.completedMissions.push(missionId);
     saveState();
     renderAll();
-    sound.reward();
-    showToast(`任務完成！獲得 ${mission.reward} 枚金幣。`);
+    sound.success();
+    showToast("任務完成！冒險進度已更新。");
   }
 
   function startSession() {
@@ -570,7 +524,7 @@
   }
 
   function handleResetData() {
-    const confirmed = window.confirm("確定要重設本機金幣、角色與紀錄嗎？此動作無法復原。");
+    const confirmed = window.confirm("確定要重設角色選擇、設定與紀錄嗎？此動作無法復原。");
     if (confirmed) {
       resetSavedState();
     }
@@ -588,22 +542,17 @@
 
   function renderCharacters() {
     elements.characterGrid.innerHTML = CHARACTERS.map(character => {
-      const unlocked = state.unlockedCharacters.includes(character.id);
       const selected = state.selectedCharacter === character.id;
-      const label = selected
-        ? "使用中 ✓"
-        : unlocked
-          ? "選擇角色"
-          : `解鎖　✦ ${character.price}`;
-      const buttonClass = selected ? "button button-soft" : unlocked ? "button button-dark" : "button button-outline";
-      const status = unlocked ? (selected ? "目前使用中" : "已收藏") : "尚未解鎖";
+      const label = selected ? "使用中 ✓" : "選擇角色";
+      const buttonClass = selected ? "button button-soft" : "button button-dark";
+      const status = selected ? "目前使用中" : "可直接選用";
 
       return `
         <article class="character-card character-${character.id}${selected ? " is-current" : ""}">
           <div class="character-art" aria-hidden="true">${character.emoji}</div>
           <strong class="character-name">${character.name}</strong>
           <small class="character-desc">${character.description}</small>
-          <span class="character-price">${status}</span>
+          <span class="character-status-label">${status}</span>
           <div class="character-status">
             <button class="${buttonClass}" type="button" data-character="${character.id}" ${selected ? "disabled" : ""}>${label}</button>
           </div>
@@ -615,10 +564,10 @@
   function renderMissions() {
     elements.missionList.innerHTML = MISSIONS.map(mission => {
       const progress = getMissionProgress(mission);
-      const claimed = state.claimedMissions.includes(mission.id);
+      const claimed = state.completedMissions.includes(mission.id);
       const complete = progress.current >= progress.total;
       const progressPercent = Math.min(100, (progress.current / progress.total) * 100);
-      const buttonLabel = claimed ? "已領取" : complete ? "領取獎勵" : "前往完成";
+      const buttonLabel = claimed ? "已完成" : complete ? "標記完成" : "前往完成";
       const buttonAction = claimed ? "" : `data-mission="${mission.id}"`;
 
       return `
@@ -629,7 +578,6 @@
             <p>${mission.description}　${progress.current}/${progress.total}</p>
             <div class="mission-progress"><i class="mission-progress-fill${progressPercent >= 100 ? " is-complete" : ""}"></i></div>
           </div>
-          <span class="mission-reward">✦ ${mission.reward}</span>
           <button class="button ${claimed ? "button-soft" : complete ? "button-primary" : "button-outline"}" type="button" ${buttonAction} ${claimed ? "disabled" : ""}>${buttonLabel}</button>
         </article>
       `;
@@ -668,7 +616,7 @@
 
     const missionButton = event.target.closest("[data-mission]");
     if (missionButton) {
-      claimMission(missionButton.dataset.mission);
+      completeMission(missionButton.dataset.mission);
       return;
     }
 

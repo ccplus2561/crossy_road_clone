@@ -19,18 +19,8 @@
       </a>
 
       <div class="topbar-actions">
-        <div class="wallet-pill" aria-label="目前金幣">
-          <span class="coin-icon" aria-hidden="true">✦</span>
-          <strong id="coin-count">320</strong>
-          <span class="wallet-label">金幣</span>
-        </div>
         <button class="icon-button sound-button" id="sound-button" type="button" data-action="toggle-sfx" data-audio="sfx" aria-label="切換音效" aria-pressed="true">
           <span id="sound-icon" aria-hidden="true">♫</span>
-        </button>
-        <button class="profile-button" type="button" data-view="settings" aria-label="開啟玩家設定">
-          <span class="profile-avatar" aria-hidden="true">🐥</span>
-          <span class="profile-name" id="player-name-top">旅人</span>
-          <span class="profile-chevron" aria-hidden="true">⌄</span>
         </button>
       </div>
     </header>
@@ -86,13 +76,13 @@
       </section>
 
       <section class="view" id="view-characters" aria-labelledby="characters-title" hidden>
-        <div class="page-heading"><div><span class="section-kicker">CHARACTER COLLECTION</span><h1 id="characters-title">角色圖鑑</h1><p>選擇喜歡的夥伴一起出發，使用金幣解鎖新角色。</p></div><div class="heading-wallet"><span>✦</span><strong id="coin-count-characters">320</strong><small>金幣</small></div></div>
-        <div class="collection-summary"><span>已收藏 <strong id="collection-count">1</strong> / <strong id="collection-total">4</strong></span><div class="collection-progress"><i id="collection-progress-bar"></i></div></div>
+        <div class="page-heading"><div><span class="section-kicker">CHARACTER COLLECTION</span><h1 id="characters-title">角色圖鑑</h1><p>選擇喜歡的夥伴，一起出發。</p></div></div>
+        <div class="collection-summary"><span>所有夥伴皆可直接選用</span></div>
         <div class="character-grid" id="character-grid"></div>
       </section>
 
       <section class="view" id="view-missions" aria-labelledby="missions-title" hidden>
-        <div class="page-heading"><div><span class="section-kicker">DAILY QUESTS</span><h1 id="missions-title">每日任務</h1><p>完成大廳小目標，領取額外金幣獎勵。</p></div><div class="quest-date"><span>今日日期</span><strong id="today-label">—</strong></div></div>
+        <div class="page-heading"><div><span class="section-kicker">DAILY QUESTS</span><h1 id="missions-title">每日任務</h1><p>完成大廳小目標，累積你的冒險進度。</p></div><div class="quest-date"><span>今日日期</span><strong id="today-label">—</strong></div></div>
         <div class="mission-banner panel"><span class="mission-banner-icon" aria-hidden="true">🗓️</span><div><strong>每天前進一小步！</strong><p>任務進度會保存在這台裝置中。</p></div><span class="mission-banner-count" id="mission-complete-count">0 / 3</span></div>
         <div class="mission-list" id="mission-list"></div>
       </section>
@@ -108,8 +98,8 @@
         <div class="page-heading"><div><span class="section-kicker">PLAYER SETTINGS</span><h1 id="settings-title">玩家設定</h1><p>調整你的大廳偏好與玩家暱稱。</p></div><span class="settings-avatar" aria-hidden="true">🐥</span></div>
         <div class="settings-layout">
           <section class="settings-card panel"><div class="settings-card-title"><span>👤</span><div><strong>玩家資料</strong><small>讓大家認識你的冒險者名稱</small></div></div><label class="field-label" for="nickname-input">玩家暱稱</label><div class="name-field"><input id="nickname-input" type="text" maxlength="12" autocomplete="nickname" placeholder="輸入暱稱"><button class="button button-dark" type="button" data-action="save-name">儲存</button></div><p class="field-help">最多 12 個字，僅保存在本機。</p></section>
-          <section class="settings-card panel"><div class="settings-card-title"><span>🔊</span><div><strong>音效設定</strong><small>調整遊戲介面音效</small></div></div><div class="setting-row"><span><strong>介面音效</strong><small>按鈕、領取獎勵與操作提示</small></span><button class="toggle-switch is-on" id="sfx-toggle" type="button" data-action="toggle-sfx" data-audio="sfx" role="switch" aria-checked="true" aria-label="切換介面音效"><i></i></button></div><p class="field-help" id="hub-audio-note">音效設定會套用大廳的靜音偏好。</p></section>
-          <section class="settings-card panel"><div class="settings-card-title"><span>💾</span><div><strong>本機資料</strong><small>角色、金幣與設定保存在此瀏覽器</small></div></div><div class="data-summary"><span>目前金幣<strong id="settings-coins">320</strong></span><span>收藏角色<strong id="settings-characters">1</strong></span><span>本機最高分<strong id="settings-best">0</strong></span></div><button class="button button-outline danger-button" type="button" data-action="reset-data">重設本機資料</button></section>
+          <section class="settings-card panel"><div class="settings-card-title"><span>🔊</span><div><strong>音效設定</strong><small>調整遊戲介面音效</small></div></div><div class="setting-row"><span><strong>介面音效</strong><small>按鈕、操作提示與狀態回饋</small></span><button class="toggle-switch is-on" id="sfx-toggle" type="button" data-action="toggle-sfx" data-audio="sfx" role="switch" aria-checked="true" aria-label="切換介面音效"><i></i></button></div><p class="field-help" id="hub-audio-note">音效設定會套用大廳的靜音偏好。</p></section>
+          <section class="settings-card panel"><div class="settings-card-title"><span>💾</span><div><strong>本機資料</strong><small>角色選擇與設定保存在此瀏覽器</small></div></div><div class="data-summary"><span>可選角色<strong id="settings-characters">4</strong></span><span>本機最高分<strong id="settings-best">0</strong></span></div><button class="button button-outline danger-button" type="button" data-action="reset-data">重設本機資料</button></section>
         </div>
       </section>
 
