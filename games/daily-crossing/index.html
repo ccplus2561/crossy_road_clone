@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f7ee">
+  <meta name="description" content="天天過馬路 — 輕鬆可愛的街機遊戲大廳。">
+  <title>天天過馬路｜遊戲大廳</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="audio.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#home" data-view="home" aria-label="回到大廳首頁">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="brand-copy"><strong>天天過馬路</strong><small>DAILY CROSSING</small></span>
+      </a>
+
+      <div class="topbar-actions">
+        <div class="wallet-pill" aria-label="目前金幣">
+          <span class="coin-icon" aria-hidden="true">✦</span>
+          <strong id="coin-count">320</strong>
+          <span class="wallet-label">金幣</span>
+        </div>
+        <button class="icon-button sound-button" id="sound-button" type="button" data-action="toggle-sfx" data-audio="sfx" aria-label="切換音效" aria-pressed="true">
+          <span id="sound-icon" aria-hidden="true">♫</span>
+        </button>
+        <button class="profile-button" type="button" data-view="settings" aria-label="開啟玩家設定">
+          <span class="profile-avatar" aria-hidden="true">🐥</span>
+          <span class="profile-name" id="player-name-top">旅人</span>
+          <span class="profile-chevron" aria-hidden="true">⌄</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="app-main">
+      <section class="view is-active" id="view-home" aria-labelledby="home-title">
+        <div class="hero-grid">
+          <section class="hero-copy panel">
+            <div class="eyebrow"><span class="eyebrow-dot"></span> 今日也來冒險吧</div>
+            <h1 id="home-title">天天過馬路<span>！</span></h1>
+            <p class="hero-description">穿越車流、河流與各種奇妙地形，收集可愛夥伴，挑戰自己的紀錄。</p>
+
+            <div class="selected-mode-chip">
+              <span class="mode-chip-icon" aria-hidden="true">🛣️</span>
+              <span><small>目前選擇模式</small><strong id="selected-mode-name">經典漫遊</strong></span>
+              <button class="text-button" type="button" data-view="modes">更換</button>
+            </div>
+
+            <div class="hero-actions">
+              <button class="button button-primary button-large" type="button" data-action="start-game">
+                <span class="button-play-icon" aria-hidden="true">▶</span> 開始挑戰
+              </button>
+              <button class="button button-soft button-large" id="daily-button" type="button" data-action="claim-daily">
+                <span aria-hidden="true">🎁</span> <span id="daily-button-label">領取每日獎勵</span>
+              </button>
+            </div>
+            <div class="hero-footnote"><span aria-hidden="true">✦</span> 簡單上手，無限挑戰你的反應力</div>
+          </section>
+
+          <section class="hero-art panel" aria-label="遊戲場景示意">
+            <div class="art-topline"><span>WORLD 01</span><span class="live-dot"></span><span>街區探險</span></div>
+            <div class="pixel-world" aria-hidden="true">
+              <div class="world-cloud cloud-one"></div>
+              <div class="world-cloud cloud-two"></div>
+              <div class="world-grass grass-top"></div>
+              <div class="road road-one"><i></i><i></i><i></i><b class="car car-red"></b><b class="car car-yellow"></b></div>
+              <div class="median"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="road road-two"><i></i><i></i><i></i><b class="car car-blue"></b><b class="car car-purple"></b></div>
+              <div class="river"><span></span><span></span><span></span></div>
+              <div class="world-grass grass-bottom"></div>
+              <div class="tree tree-a"><i></i></div>
+              <div class="tree tree-b"><i></i></div>
+              <div class="hero-chicken"><i class="chicken-comb"></i><i class="chicken-eye"></i><i class="chicken-beak"></i><i class="chicken-wing"></i><i class="chicken-foot foot-a"></i><i class="chicken-foot foot-b"></i></div>
+              <div class="spark spark-a">✦</div><div class="spark spark-b">✧</div><div class="spark spark-c">✦</div>
+            </div>
+            <div class="art-caption"><span class="caption-stamp">NEW</span><strong>下一站，未知的冒險！</strong><span>→</span></div>
+          </section>
+        </div>
+
+        <section class="stats-row" aria-label="玩家資料">
+          <article class="stat-card"><span class="stat-icon stat-icon-orange">🏆</span><span><small>本機最高紀錄</small><strong id="best-score-home">0 <em>分</em></strong></span></article>
+          <article class="stat-card"><span class="stat-icon stat-icon-green">🧸</span><span><small>已收藏角色</small><strong id="owned-count-home">1 <em>位</em></strong></span></article>
+          <article class="stat-card"><span class="stat-icon stat-icon-blue">🎯</span><span><small>冒險模式</small><strong>3 <em>種</em></strong></span></article>
+        </section>
+
+        <section class="section-block">
+          <div class="section-heading"><div><span class="section-kicker">DISCOVER</span><h2>大廳探索</h2></div><span class="section-note">選擇你的下一個目標</span></div>
+          <div class="feature-grid">
+            <button class="feature-card feature-characters" type="button" data-view="characters">
+              <span class="feature-art" aria-hidden="true">🐤</span><span class="feature-text"><strong>角色圖鑑</strong><small>收集更多可愛夥伴</small></span><span class="feature-arrow">↗</span>
+            </button>
+            <button class="feature-card feature-missions" type="button" data-view="missions">
+              <span class="feature-art" aria-hidden="true">📋</span><span class="feature-text"><strong>每日任務</strong><small>完成目標領取獎勵</small></span><span class="feature-arrow">↗</span>
+            </button>
+            <button class="feature-card feature-ranking" type="button" data-view="ranking">
+              <span class="feature-art" aria-hidden="true">🥇</span><span class="feature-text"><strong>排行榜</strong><small>看看自己的最佳紀錄</small></span><span class="feature-arrow">↗</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="home-bottom-grid">
+          <article class="daily-card panel">
+            <div class="daily-illustration" aria-hidden="true"><span>🎁</span><i></i></div>
+            <div class="daily-copy"><span class="section-kicker">DAILY BONUS</span><h3>每日登入禮</h3><p>今天登入就能獲得 <strong>80 枚金幣</strong>，記得來領取！</p></div>
+            <button class="button button-small button-dark" type="button" data-action="claim-daily">立即領取</button>
+          </article>
+          <article class="record-card panel">
+            <div class="record-card-head"><span class="section-kicker">YOUR RECORD</span><span class="record-medal">★</span></div>
+            <div class="record-score"><strong id="best-score-card">0</strong><span>BEST SCORE</span></div>
+            <p id="record-hint">開始你的第一場挑戰，留下紀錄吧！</p>
+            <button class="text-button" type="button" data-view="ranking">查看紀錄 <span>→</span></button>
+          </article>
+        </section>
+      </section>
+
+      <section class="view" id="view-modes" aria-labelledby="modes-title" hidden>
+        <div class="page-heading"><div><span class="section-kicker">PICK YOUR ROUTE</span><h1 id="modes-title">選擇冒險模式</h1><p>不同路線，帶來不同的挑戰節奏。</p></div><button class="button button-soft" type="button" data-view="home">← 返回大廳</button></div>
+        <div class="mode-grid" id="mode-grid">
+          <button class="mode-card is-selected" type="button" data-mode="classic"><span class="mode-art mode-art-classic">🌳</span><span class="mode-tag">推薦入門</span><strong>經典漫遊</strong><small>自在探索，熟悉每一條路線。</small><span class="mode-select-label">目前選擇 ✓</span></button>
+          <button class="mode-card" type="button" data-mode="time"><span class="mode-art mode-art-time">⏱️</span><span class="mode-tag">速度挑戰</span><strong>限時衝刺</strong><small>在時間壓力下，挑戰更快節奏。</small><span class="mode-select-label">選擇模式</span></button>
+          <button class="mode-card" type="button" data-mode="night"><span class="mode-art mode-art-night">🌙</span><span class="mode-tag">進階體驗</span><strong>夜行挑戰</strong><small>在夜色之中，留意每個方向。</small><span class="mode-select-label">選擇模式</span></button>
+        </div>
+      </section>
+
+      <section class="view" id="view-characters" aria-labelledby="characters-title" hidden>
+        <div class="page-heading"><div><span class="section-kicker">CHARACTER COLLECTION</span><h1 id="characters-title">角色圖鑑</h1><p>選擇喜歡的夥伴一起出發，使用金幣解鎖新角色。</p></div><div class="heading-wallet"><span>✦</span><strong id="coin-count-characters">320</strong><small>金幣</small></div></div>
+        <div class="collection-summary"><span>已收藏 <strong id="collection-count">1</strong> / <strong id="collection-total">4</strong></span><div class="collection-progress"><i id="collection-progress-bar"></i></div></div>
+        <div class="character-grid" id="character-grid"></div>
+      </section>
+
+      <section class="view" id="view-missions" aria-labelledby="missions-title" hidden>
+        <div class="page-heading"><div><span class="section-kicker">DAILY QUESTS</span><h1 id="missions-title">每日任務</h1><p>完成大廳小目標，領取額外金幣獎勵。</p></div><div class="quest-date"><span>今日日期</span><strong id="today-label">—</strong></div></div>
+        <div class="mission-banner panel"><span class="mission-banner-icon" aria-hidden="true">🗓️</span><div><strong>每天前進一小步！</strong><p>任務進度會保存在這台裝置中。</p></div><span class="mission-banner-count" id="mission-complete-count">0 / 3</span></div>
+        <div class="mission-list" id="mission-list"></div>
+      </section>
+
+      <section class="view" id="view-ranking" aria-labelledby="ranking-title" hidden>
+        <div class="page-heading"><div><span class="section-kicker">LEADERBOARD</span><h1 id="ranking-title">排行榜</h1><p>努力刷新紀錄，成為街區裡最厲害的冒險家。</p></div><span class="ranking-trophy" aria-hidden="true">🏆</span></div>
+        <article class="ranking-highlight panel"><span class="rank-crown">♛</span><div><small>目前最佳紀錄</small><strong id="ranking-best">0 <em>分</em></strong><span id="ranking-player-name">旅人</span></div><span class="rank-badge">LOCAL BEST</span></article>
+        <div class="ranking-table panel"><div class="ranking-table-head"><strong>名次</strong><strong>玩家</strong><strong>最高分</strong></div><div class="ranking-table-row"><span class="rank-number">—</span><span class="rank-player"><span class="mini-avatar">🐥</span><span id="ranking-row-name">旅人</span><small>本機紀錄</small></span><strong id="ranking-row-score">0</strong></div></div>
+        <p class="ranking-footnote" id="cloud-ranking-note">目前顯示本機紀錄；從 MiniHub 開啟時可同步雲端最高分。</p>
+      </section>
+
+      <section class="view" id="view-settings" aria-labelledby="settings-title" hidden>
+        <div class="page-heading"><div><span class="section-kicker">PLAYER SETTINGS</span><h1 id="settings-title">玩家設定</h1><p>調整你的大廳偏好與玩家暱稱。</p></div><span class="settings-avatar" aria-hidden="true">🐥</span></div>
+        <div class="settings-layout">
+          <section class="settings-card panel"><div class="settings-card-title"><span>👤</span><div><strong>玩家資料</strong><small>讓大家認識你的冒險者名稱</small></div></div><label class="field-label" for="nickname-input">玩家暱稱</label><div class="name-field"><input id="nickname-input" type="text" maxlength="12" autocomplete="nickname" placeholder="輸入暱稱"><button class="button button-dark" type="button" data-action="save-name">儲存</button></div><p class="field-help">最多 12 個字，僅保存在本機。</p></section>
+          <section class="settings-card panel"><div class="settings-card-title"><span>🔊</span><div><strong>音效設定</strong><small>調整遊戲介面音效</small></div></div><div class="setting-row"><span><strong>介面音效</strong><small>按鈕、領取獎勵與操作提示</small></span><button class="toggle-switch is-on" id="sfx-toggle" type="button" data-action="toggle-sfx" data-audio="sfx" role="switch" aria-checked="true" aria-label="切換介面音效"><i></i></button></div><p class="field-help" id="hub-audio-note">音效設定會套用大廳的靜音偏好。</p></section>
+          <section class="settings-card panel"><div class="settings-card-title"><span>💾</span><div><strong>本機資料</strong><small>角色、金幣與設定保存在此瀏覽器</small></div></div><div class="data-summary"><span>目前金幣<strong id="settings-coins">320</strong></span><span>收藏角色<strong id="settings-characters">1</strong></span><span>本機最高分<strong id="settings-best">0</strong></span></div><button class="button button-outline danger-button" type="button" data-action="reset-data">重設本機資料</button></section>
+        </div>
+      </section>
+
+      <section class="view session-view" id="view-game" aria-labelledby="session-title" hidden>
+        <div class="session-toolbar"><button class="button button-soft" type="button" data-action="exit-session">← 離開挑戰</button><div class="session-mode-label"><span>目前模式</span><strong id="session-mode-name">經典漫遊</strong></div><button class="button button-dark" id="pause-button" type="button" data-action="pause-session">Ⅱ 暫停</button></div>
+        <div class="session-stage panel"><div class="session-stage-top"><span class="session-stage-pill">遊戲測試區</span><span class="session-stage-dots">● ● ●</span></div><div class="session-placeholder-art" aria-hidden="true"><div class="placeholder-road"></div><div class="placeholder-character">🐥</div><div class="placeholder-tree">🌳</div></div><div class="session-message"><span class="section-kicker">GAMEPLAY PLACEHOLDER</span><h1 id="session-title">冒險即將開始！</h1><p>目前先完成大廳與操作介面。實際過馬路玩法、碰撞判定與計分系統尚未加入。</p><div class="session-actions"><button class="button button-primary" type="button" data-action="pause-session">暫停介面</button><button class="button button-outline" type="button" data-action="finish-session">測試結算畫面</button></div></div></div>
+      </section>
+
+      <section class="view result-view" id="view-result" aria-labelledby="result-title" hidden>
+        <div class="result-card panel"><span class="result-confetti" aria-hidden="true">✦　✧　✦</span><div class="result-medal" aria-hidden="true">🏅</div><span class="section-kicker">SESSION SUMMARY</span><h1 id="result-title">測試流程完成！</h1><p class="result-subtitle">這是大廳介面的結算預覽，尚未執行實際遊戲。</p><div class="result-score"><small>本次測試得分</small><strong id="result-score">0</strong><span>分</span></div><div class="result-detail"><span>選擇模式<strong id="result-mode">經典漫遊</strong></span><span>使用角色<strong id="result-character">小雞</strong></span></div><button class="button button-primary button-large" type="button" data-action="return-home">回到大廳</button></div>
+      </section>
+    </main>
+
+    <footer class="footer-note"><span>DAILY CROSSING</span><span>享受每一次小小冒險 <b>✦</b></span></footer>
+  </div>
+
+  <nav class="bottom-nav" aria-label="主要導覽">
+    <button class="nav-item is-active" type="button" data-view="home"><span aria-hidden="true">⌂</span><small>大廳</small></button>
+    <button class="nav-item" type="button" data-view="characters"><span aria-hidden="true">♟</span><small>角色</small></button>
+    <button class="nav-item" type="button" data-view="missions"><span aria-hidden="true">▤</span><small>任務</small></button>
+    <button class="nav-item" type="button" data-view="ranking"><span aria-hidden="true">♛</span><small>排行</small></button>
+    <button class="nav-item" type="button" data-view="settings"><span aria-hidden="true">⚙</span><small>設定</small></button>
+  </nav>
+
+  <div class="overlay" id="pause-overlay" hidden>
+    <section class="pause-dialog panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <span class="pause-icon" aria-hidden="true">Ⅱ</span><span class="section-kicker">PAUSED</span><h2 id="pause-title">稍作休息</h2><p>測試流程已暫停，你可以繼續或回到大廳。</p><div class="pause-actions"><button class="button button-primary" type="button" data-action="resume-session">繼續</button><button class="button button-outline" type="button" data-action="exit-session">離開挑戰</button></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
