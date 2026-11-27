@@ -746,3 +746,260 @@ body.is-home #view-home .hero-copy::before {
 body.is-playing .bottom-nav,
 body.is-playing .footer-note { display: none !important; }
 body.is-playing .app-shell { padding-bottom: 0; }
+
+/* 冒險主題選擇 */
+.selected-theme-copy {
+  color: var(--muted);
+  font-size: 11px;
+}
+.selected-theme-copy b {
+  color: var(--green-dark);
+  font-weight: 900;
+}
+.adventure-themes {
+  margin: 28px 0 34px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(255,255,255,.78);
+}
+.themes-heading { margin-bottom: 16px; }
+.themes-heading h2 { margin: 5px 0 4px; font-size: 23px; }
+.themes-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.theme-card {
+  min-width: 0;
+  min-height: 104px;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  gap: 8px 11px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color .18s, background .18s, transform .18s;
+}
+.theme-card:hover { transform: translateY(-2px); border-color: #b7d4b2; }
+.theme-card.is-selected { border-color: #70a978; background: #f2f8ee; box-shadow: inset 0 0 0 1px #70a978; }
+.theme-art {
+  width: 54px;
+  height: 54px;
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  font-size: 30px;
+}
+.theme-art-random { background: #f2f0ff; }
+.theme-art-classic { background: #e7f4e3; }
+.theme-art-ocean { background: #e2f4f8; }
+.theme-art-desert { background: #fff0d9; }
+.theme-copy { min-width: 0; display: grid; gap: 4px; }
+.theme-copy strong { font-size: 15px; }
+.theme-copy small { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.theme-select-label { grid-column: 2; color: #8b978c; font-size: 11px; font-weight: 900; }
+.theme-card.is-selected .theme-select-label { color: var(--green-dark); }
+
+/* 遊戲畫面與大廳一致，使用完整可視區域。 */
+body.is-playing {
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--paper);
+}
+body.is-playing .app-shell {
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+body.is-playing .topbar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  min-height: 82px;
+  padding: 0 clamp(20px, 4vw, 64px);
+  background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.56) 72%, transparent);
+  backdrop-filter: blur(8px);
+}
+body.is-playing #view-game {
+  position: fixed;
+  inset: 82px clamp(18px, 2.4vw, 36px) 18px;
+  z-index: 2;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+body.is-playing .session-toolbar {
+  flex: 0 0 auto;
+  margin: 12px 0 14px;
+  gap: 18px;
+}
+body.is-playing .session-toolbar .button {
+  min-height: 46px;
+  padding: 0 19px;
+  border-radius: 14px;
+  font-size: 15px;
+}
+body.is-playing .session-mode-label {
+  min-width: 140px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  text-align: center;
+}
+body.is-playing .session-mode-label > span,
+body.is-playing .session-score span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+body.is-playing .session-mode-label strong { font-size: 17px; }
+body.is-playing .session-mode-label small { color: var(--green-dark); font-size: 12px; font-weight: 800; }
+body.is-playing .session-score {
+  min-width: 112px;
+  padding: 8px 17px;
+  gap: 4px;
+  border-radius: 14px;
+}
+body.is-playing .session-score strong { font-size: 24px; }
+body.is-playing .session-stage {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  border-radius: 24px;
+}
+body.is-playing .game-stage-hint {
+  bottom: 15px;
+  gap: 20px;
+  padding: 12px 18px;
+  font-size: 14px;
+}
+body.is-playing .pause-dialog h2 { font-size: 29px; }
+body.is-playing .pause-dialog p { font-size: 15px; }
+body.is-playing .pause-dialog .button { min-height: 48px; font-size: 15px; }
+body.is-playing .bottom-nav,
+body.is-playing .footer-note { display: none !important; }
+body.is-playing .toast { bottom: 24px; font-size: 14px; }
+
+/* 遊戲角色直接使用大廳的小雞 DOM 與同一套造型。 */
+#game-chick-sprite.game-chick-sprite {
+  display: none;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 67px;
+  border-width: 4px;
+  border-radius: 18px 18px 14px 14px;
+  transform: rotate(-4deg);
+  transform-origin: center bottom;
+  box-shadow: 0 7px 0 rgba(117,93,44,.18);
+  pointer-events: none;
+  animation: none;
+}
+#game-chick-sprite::before {
+  left: 8px;
+  top: -19px;
+  width: 35px;
+  height: 25px;
+  border-width: 3px;
+}
+#game-chick-sprite .chicken-comb {
+  left: 17px;
+  top: -24px;
+  width: 9px;
+  height: 11px;
+  box-shadow: 8px -2px #ee795e;
+}
+#game-chick-sprite .chicken-eye { right: 12px; top: 9px; width: 5px; height: 5px; }
+#game-chick-sprite .chicken-beak { right: -9px; top: 16px; width: 13px; height: 10px; }
+#game-chick-sprite .chicken-wing { left: -9px; top: 22px; width: 16px; height: 21px; animation: chicken-wing-flap .34s ease-in-out infinite alternate; transform-origin: right center; }
+#game-chick-sprite .chicken-foot { bottom: -9px; width: 5px; height: 9px; }
+#game-chick-sprite .foot-a { left: 12px; }
+#game-chick-sprite .foot-b { right: 12px; }
+
+@media (max-width: 850px) {
+  .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.is-playing .session-toolbar {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 8px 12px;
+  }
+  body.is-playing .session-toolbar .session-mode-label { justify-self: end; }
+  body.is-playing .session-score { justify-self: start; }
+  body.is-playing .session-toolbar > :last-child { justify-self: end; }
+  body.is-playing .game-stage-hint {
+    max-width: calc(100% - 24px);
+    flex-wrap: wrap;
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (max-width: 620px) {
+  .adventure-themes { margin: 20px 0 28px; padding: 16px; }
+  .themes-heading h2 { font-size: 21px; }
+  .themes-heading p { font-size: 12px; }
+  .theme-grid { gap: 8px; }
+  .theme-card { min-height: 94px; padding: 9px; grid-template-columns: 43px minmax(0, 1fr); gap: 6px 8px; border-radius: 13px; }
+  .theme-art { width: 43px; height: 43px; font-size: 24px; }
+  .theme-copy strong { font-size: 13px; }
+  .theme-copy small, .theme-select-label { font-size: 10px; }
+  body.is-playing .topbar {
+    min-height: 66px;
+    padding: 0 14px;
+  }
+  body.is-playing .brand-mark { width: 36px; height: 36px; }
+  body.is-playing .brand-copy strong { font-size: 15px; }
+  body.is-playing #view-game {
+    inset: 68px 12px max(10px, env(safe-area-inset-bottom));
+  }
+  body.is-playing .session-toolbar {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 8px 10px;
+    margin: 4px 0 10px;
+  }
+  body.is-playing .session-toolbar > :first-child { justify-self: start; }
+  body.is-playing .session-toolbar .session-mode-label { justify-self: end; min-width: 0; }
+  body.is-playing .session-score { justify-self: start; min-width: 96px; padding: 5px 12px; }
+  body.is-playing .session-toolbar > :last-child { justify-self: end; }
+  body.is-playing .session-toolbar .button { min-height: 41px; padding: 0 12px; font-size: 13px; }
+  body.is-playing .session-mode-label > span,
+  body.is-playing .session-score span { font-size: 11px; }
+  body.is-playing .session-mode-label strong { font-size: 14px; }
+  body.is-playing .session-mode-label small { font-size: 11px; }
+  body.is-playing .session-score strong { font-size: 21px; }
+  body.is-playing .session-stage { border-radius: 17px; }
+  body.is-playing .game-stage-hint {
+    bottom: 9px;
+    width: calc(100% - 18px);
+    max-width: 360px;
+    padding: 9px 11px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 10px;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: normal;
+    text-align: center;
+  }
+}

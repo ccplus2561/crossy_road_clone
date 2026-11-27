@@ -34,7 +34,7 @@
 
             <div class="selected-mode-chip">
               <span class="mode-chip-icon" aria-hidden="true">🛣️</span>
-              <span><small>目前遊戲模式</small><strong id="selected-mode-name">經典漫遊</strong></span>
+              <span><small>目前遊戲模式</small><strong id="selected-mode-name">經典漫遊</strong><small class="selected-theme-copy">冒險主題：<b id="selected-theme-name">全部隨機</b></small></span>
               <button class="text-button" type="button" data-view="modes">切換模式</button>
             </div>
 
@@ -73,6 +73,15 @@
           <button class="mode-card" type="button" data-mode="time"><span class="mode-art mode-art-time">⏱️</span><span class="mode-tag">速度挑戰</span><strong>限時衝刺</strong><small>在時間壓力下，挑戰更快節奏。</small><span class="mode-select-label">選擇模式</span></button>
           <button class="mode-card" type="button" data-mode="night"><span class="mode-art mode-art-night">🌙</span><span class="mode-tag">進階體驗</span><strong>夜行挑戰</strong><small>在夜色之中，留意每個方向。</small><span class="mode-select-label">選擇模式</span></button>
         </div>
+        <section class="adventure-themes" aria-labelledby="themes-title">
+          <div class="themes-heading"><div><span class="section-kicker">WORLD THEMES</span><h2 id="themes-title">冒險主題</h2><p>選擇這趟旅程要探索的世界風景。</p></div></div>
+          <div class="theme-grid" id="theme-grid">
+            <button class="theme-card is-selected" type="button" data-theme="random"><span class="theme-art theme-art-random">🎲</span><span class="theme-copy"><strong>全部隨機（預設）</strong><small>每次探索不同世界</small></span><span class="theme-select-label">目前選擇 ✓</span></button>
+            <button class="theme-card" type="button" data-theme="classic"><span class="theme-art theme-art-classic">🌳</span><span class="theme-copy"><strong>經典（含河川）</strong><small>草地、道路與漂流木</small></span><span class="theme-select-label">選擇主題</span></button>
+            <button class="theme-card" type="button" data-theme="ocean"><span class="theme-art theme-art-ocean">🌊</span><span class="theme-copy"><strong>大海</strong><small>海灘、海浪與浮木</small></span><span class="theme-select-label">選擇主題</span></button>
+            <button class="theme-card" type="button" data-theme="desert"><span class="theme-art theme-art-desert">🏜️</span><span class="theme-copy"><strong>沙漠</strong><small>沙丘、仙人掌與公路</small></span><span class="theme-select-label">選擇主題</span></button>
+          </div>
+        </section>
       </section>
 
       <section class="view" id="view-characters" aria-labelledby="characters-title" hidden>
@@ -106,12 +115,13 @@
       <section class="view session-view" id="view-game" aria-label="天天過馬路遊戲" hidden>
         <div class="session-toolbar">
           <button class="button button-soft" type="button" data-action="exit-session">← 離開挑戰</button>
-          <div class="session-mode-label"><span>目前模式</span><strong id="session-mode-name">經典漫遊</strong></div>
+          <div class="session-mode-label"><span>目前模式</span><strong id="session-mode-name">經典漫遊</strong><small id="session-theme-name">主題：全部隨機</small></div>
           <div class="session-score"><span>前進步數</span><strong id="session-score">0</strong></div>
           <button class="button button-dark" id="pause-button" type="button" data-action="pause-session">Ⅱ 暫停</button>
         </div>
         <section class="session-stage panel" id="game-stage" aria-label="遊戲場地">
           <canvas id="game-canvas" aria-label="點擊畫面讓小雞往前跳，避開車輛"></canvas>
+          <div id="game-chick-sprite" class="hero-chicken game-chick-sprite" aria-hidden="true"><i class="chicken-comb"></i><i class="chicken-eye"></i><i class="chicken-beak"></i><i class="chicken-wing"></i><i class="chicken-foot foot-a"></i><i class="chicken-foot foot-b"></i></div>
           <div class="game-stage-hint"><span>點擊場地空白處或按空白鍵前進</span><span>方向鍵 ← → 可左右移動</span></div>
         </section>
       </section>

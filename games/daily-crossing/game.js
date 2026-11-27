@@ -19,6 +19,13 @@
       description: "在夜色之中，留意每個方向。"
     }
   };
+  const THEMES = {
+    random: { name: "全部隨機" },
+    classic: { name: "經典（含河川）" },
+    ocean: { name: "大海" },
+    desert: { name: "沙漠" }
+  };
+  const RANDOM_THEME_IDS = ["classic", "ocean", "desert"];
   const CHARACTERS = [
     {
       id: "chick",
@@ -90,7 +97,9 @@
     soundIcon: $("sound-icon"),
     sfxToggle: $("sfx-toggle"),
     nicknameInput: $("nickname-input"),
-    gameCanvas: $("game-canvas")
+    gameCanvas: $("game-canvas"),
+    gameChickSprite: $("game-chick-sprite"),
+    themeGrid: $("theme-grid")
   };
   const gameContext = elements.gameCanvas ? elements.gameCanvas.getContext("2d") : null;
 
@@ -99,6 +108,7 @@
     return {
       nickname: DEFAULT_NICKNAME,
       selectedMode: "classic",
+      selectedTheme: "random",
       selectedCharacter: "chick",
       bestScore: 0,
       completedMissions: [],
@@ -134,6 +144,7 @@
     rows: new Map(),
     player: { x: 0, z: 0 },
     cameraZ: 0,
+    themeSeed: 0,
     width: 0,
     height: 0,
     pixelRatio: 1
@@ -166,6 +177,9 @@
       if (Object.prototype.hasOwnProperty.call(MODES, saved.selectedMode)) {
         state.selectedMode = saved.selectedMode;
       }
+      if (Object.prototype.hasOwnProperty.call(THEMES, saved.selectedTheme)) {
+        state.selectedTheme = saved.selectedTheme;
+      }
       if (CHARACTERS.some(character => character.id === saved.selectedCharacter)) {
         state.selectedCharacter = saved.selectedCharacter;
       }
@@ -194,6 +208,7 @@
       const saved = {
         nickname: state.nickname,
         selectedMode: state.selectedMode,
+        selectedTheme: state.selectedTheme,
         selectedCharacter: state.selectedCharacter,
         bestScore: state.bestScore,
         completedMissions: state.completedMissions,
@@ -371,6 +386,7 @@
     $("settings-best").textContent = String(bestScore);
     $("nickname-input").value = state.nickname;
     $("session-mode-name").textContent = MODES[state.selectedMode].name;
+    $("session-theme-name").textContent = `主題：${THEMES[state.selectedTheme].name}`;
     $("session-score").textContent = String(state.sessionScore);
     $("result-mode").textContent = MODES[state.selectedMode].name;
     $("result-character").textContent = getCharacter(state.selectedCharacter).name;
@@ -388,6 +404,9 @@
 
     document.body.classList.toggle("is-home", viewName === "home");
     document.body.classList.toggle("is-playing", viewName === "game");
+    if (elements.gameChickSprite && viewName !== "game") {
+      elements.gameChickSprite.style.display = "none";
+    }
 
     elements.views.forEach(view => {
       if (view) {
@@ -423,6 +442,19 @@
     renderHUD();
     sound.click();
     showToast(`已選擇「${MODES[modeId].name}」。`);
+  }
+
+  function chooseTheme(themeId) {
+    if (!Object.prototype.hasOwnProperty.call(THEMES, themeId)) {
+      return;
+    }
+
+    state.selectedTheme = themeId;
+    saveState();
+    renderModes();
+    renderHUD();
+    sound.click();
+    showToast(`已選擇「${THEMES[themeId].name}」主題。`);
   }
 
   function chooseCharacter(characterId) {
@@ -467,6 +499,7 @@
 
   function startSession() {
     state.activeSession = true;
+    state.sessionTheme = state.selectedTheme;
     state.isPaused = false;
     state.sessionScore = 0;
     hub.submitted = false;
@@ -566,6 +599,12 @@
       card.querySelector(".mode-select-label").textContent = selected ? "目前選擇 ✓" : "選擇模式";
     });
     $("selected-mode-name").textContent = MODES[state.selectedMode].name;
+    $("selected-theme-name").textContent = THEMES[state.selectedTheme].name;
+    elements.themeGrid.querySelectorAll("[data-theme]").forEach(card => {
+      const selected = card.dataset.theme === state.selectedTheme;
+      card.classList.toggle("is-selected", selected);
+      card.querySelector(".theme-select-label").textContent = selected ? "目前選擇 ✓" : "選擇主題";
+    });
   }
 
   function renderCharacters() {
@@ -626,19 +665,36 @@
     return value - Math.floor(value);
   }
 
+  function getRowTheme(z) {
+    const selectedTheme = state.sessionTheme || state.selectedTheme || "random";
+    if (selectedTheme !== "random") {
+      return selectedTheme;
+    }
+    // 隨機主題以數個地面區段為單位切換，讓風景自然連續。
+    const region = Math.floor(z / 3);
+    return RANDOM_THEME_IDS[Math.floor(randomForRow(region + 731 + game.themeSeed) * RANDOM_THEME_IDS.length)];
+  }
+
   function createGameRow(z) {
     if (game.rows.has(z)) {
       return game.rows.get(z);
     }
 
+    const theme = getRowTheme(z);
     const roll = randomForRow(z + 19);
-    const row = {
-      z,
-      type: z <= 0 || z % 6 === 0 || roll > 0.69 ? "grass" : "road",
-      cars: []
-    };
+    let type = "road";
 
-    if (row.type === "road") {
+    if (theme === "classic") {
+      type = z <= 0 ? "grass" : roll < 0.15 ? "river" : (z % 6 === 0 || roll > 0.62 ? "grass" : "road");
+    } else if (theme === "ocean") {
+      type = z <= 0 ? "sand" : roll < 0.3 ? "water" : roll < 0.55 ? "sand" : "road";
+    } else {
+      type = z <= 0 || z % 5 === 0 || roll < 0.62 ? "sand" : "road";
+    }
+
+    const row = { z, theme, type, cars: [], platforms: [] };
+
+    if (type === "road") {
       const direction = randomForRow(z + 3) > 0.5 ? 1 : -1;
       row.cars.push({
         x: direction > 0 ? -6.4 : 6.4,
@@ -653,6 +709,20 @@
           direction: secondDirection,
           speed: 0.62 + randomForRow(z + 23) * 0.5,
           color: ["#e98b59", "#7ab77b", "#8dadd8"][Math.floor(randomForRow(z + 29) * 3)]
+        });
+      }
+    }
+
+    if (type === "river" || type === "water") {
+      const direction = randomForRow(z + 39) > 0.5 ? 1 : -1;
+      const count = 3;
+      for (let i = 0; i < count; i += 1) {
+        row.platforms.push({
+          id: `${z}-${i}`,
+          x: (i - (count - 1) / 2) * 4.2 + (randomForRow(z + i + 45) - 0.5) * 0.5,
+          width: 1.7 + randomForRow(z + i + 51) * 1.25,
+          direction,
+          speed: 0.34 + randomForRow(z + i + 57) * 0.28
         });
       }
     }
@@ -681,8 +751,9 @@
 
   function resetGameBoard() {
     game.rows.clear();
-    game.player = { x: 0, z: 0 };
+    game.player = { x: 0, z: 0, ridingPlatform: null };
     game.cameraZ = 0;
+    game.themeSeed = Math.floor(Math.random() * 100000);
     game.lastFrame = 0;
     game.lastMove = 0;
     game.running = true;
@@ -718,6 +789,7 @@
     game.player.x = nextX;
     if (forward) {
       game.player.z += 1;
+      game.player.ridingPlatform = null;
       createGameRow(game.player.z + 10);
       state.sessionScore = Math.max(0, game.player.z);
       $("session-score").textContent = String(state.sessionScore);
@@ -795,31 +867,85 @@
       }
 
       if (row.type === "road") {
-        ctx.fillStyle = "#5d6b70";
+        ctx.fillStyle = row.theme === "desert" ? "#71665b" : row.theme === "ocean" ? "#536b70" : "#5d6b70";
         ctx.fillRect(0, y, width, rowHeight);
-        ctx.fillStyle = "#46555a";
+        ctx.fillStyle = "rgba(35,48,48,.32)";
         ctx.fillRect(0, y, width, 4);
         ctx.fillRect(0, y + rowHeight - 4, width, 4);
-        ctx.fillStyle = "rgba(248,230,177,.9)";
+        ctx.fillStyle = row.theme === "desert" ? "rgba(255,226,160,.92)" : "rgba(248,230,177,.9)";
         const dashWidth = Math.max(25, unit * 0.48);
         for (let x = -dashWidth; x < width + dashWidth; x += dashWidth * 2.1) {
           ctx.fillRect(x, y + rowHeight * 0.49, dashWidth, 3);
         }
         row.cars.forEach(car => drawCar(ctx, car, y, rowHeight, unit));
+      } else if (row.type === "river" || row.type === "water") {
+        const sea = row.type === "water";
+        const water = ctx.createLinearGradient(0, y, 0, y + rowHeight);
+        water.addColorStop(0, sea ? "#45a9c3" : "#4c9bb1");
+        water.addColorStop(1, sea ? "#187f9d" : "#347f98");
+        ctx.fillStyle = water;
+        ctx.fillRect(0, y, width, rowHeight);
+        ctx.strokeStyle = sea ? "rgba(220,250,255,.36)" : "rgba(218,246,248,.38)";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 5; i += 1) {
+          const waveX = ((i * 137 + z * 29 + timestamp * 0.018) % (width + 100)) - 50;
+          ctx.beginPath();
+          ctx.moveTo(waveX, y + rowHeight * (0.2 + (i % 3) * 0.27));
+          ctx.quadraticCurveTo(waveX + 20, y + rowHeight * (0.08 + (i % 3) * 0.27), waveX + 42, y + rowHeight * (0.2 + (i % 3) * 0.27));
+          ctx.stroke();
+        }
+        row.platforms.forEach(platform => {
+          const logWidth = platform.width * unit;
+          const logX = width / 2 + platform.x * unit - logWidth / 2;
+          const logY = y + rowHeight * 0.22;
+          ctx.fillStyle = "rgba(20,55,54,.22)";
+          ctx.beginPath();
+          ctx.roundRect(logX + 3, logY + rowHeight * 0.36, logWidth, rowHeight * 0.3, 10);
+          ctx.fill();
+          ctx.fillStyle = sea ? "#9a744b" : "#9b7044";
+          ctx.beginPath();
+          ctx.roundRect(logX, logY, logWidth, rowHeight * 0.48, 10);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,225,172,.42)";
+          ctx.fillRect(logX + 8, logY + 5, Math.max(10, logWidth - 16), 3);
+          ctx.fillStyle = "rgba(77,48,28,.35)";
+          ctx.beginPath();
+          ctx.arc(logX + 7, logY + rowHeight * 0.24, 3, 0, Math.PI * 2);
+          ctx.arc(logX + logWidth - 7, logY + rowHeight * 0.24, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (row.type === "sand") {
+        const sand = ctx.createLinearGradient(0, y, 0, y + rowHeight);
+        sand.addColorStop(0, row.theme === "ocean" ? "#f4d99a" : "#e9bd72");
+        sand.addColorStop(1, row.theme === "ocean" ? "#dfc17f" : "#d7a65c");
+        ctx.fillStyle = sand;
+        ctx.fillRect(0, y, width, rowHeight);
+        ctx.fillStyle = "rgba(255,249,210,.24)";
+        for (let i = 0; i < 9; i += 1) {
+          const x = randomForRow(z * 29 + i) * width;
+          const dotY = y + randomForRow(z * 13 + i) * rowHeight;
+          ctx.beginPath();
+          ctx.arc(x, dotY, 2 + randomForRow(z + i) * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (row.theme === "desert" && z > 0 && z % 3 === 1) {
+          ctx.font = `${Math.round(rowHeight * 0.64)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillText("🌵", width * 0.12, y + rowHeight * 0.83);
+          ctx.fillText("🌵", width * 0.88, y + rowHeight * 0.83);
+        } else if (row.theme === "ocean" && z > 0 && z % 4 === 1) {
+          ctx.font = `${Math.round(rowHeight * 0.62)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillText("🐚", width * 0.16, y + rowHeight * 0.79);
+          ctx.fillText("🌴", width * 0.84, y + rowHeight * 0.82);
+        }
       } else {
         const grass = ctx.createLinearGradient(0, y, 0, y + rowHeight);
         grass.addColorStop(0, z % 2 ? "#91ce83" : "#9bd58c");
         grass.addColorStop(1, "#80c477");
         ctx.fillStyle = grass;
         ctx.fillRect(0, y, width, rowHeight);
-        ctx.strokeStyle = "rgba(63,133,68,.12)";
-        ctx.lineWidth = 1;
-        for (let x = 0; x < width; x += unit) {
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x, y + rowHeight);
-          ctx.stroke();
-        }
+        // 草地只保留自然的零星草點，不再繪製格線。
         if (z > 0 && z % 3 === 1) {
           ctx.font = `${Math.round(rowHeight * 0.62)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
           ctx.textAlign = "center";
@@ -847,66 +973,20 @@
     ctx.fill();
 
     const character = getCharacter(state.selectedCharacter);
-    if (character.id === "chick") {
-      const birdScale = rowHeight / 58;
-      ctx.save();
-      ctx.translate(playerX, playerY);
-      ctx.scale(birdScale, birdScale);
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.fillStyle = "#f8bd37";
-      ctx.strokeStyle = "#d99a2d";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(0, -19, 15, 17, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#ffd34f";
-      ctx.beginPath();
-      ctx.arc(-1, -34, 11, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#fff0a2";
-      ctx.beginPath();
-      ctx.ellipse(-12, -19, 7, 9, -0.45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(9, -19, 6, 8, 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ee775c";
-      ctx.beginPath();
-      ctx.arc(-7, -45, 4, 0, Math.PI * 2);
-      ctx.arc(0, -47, 4.5, 0, Math.PI * 2);
-      ctx.arc(6, -44, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#27332d";
-      ctx.beginPath();
-      ctx.arc(3, -36, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ef9650";
-      ctx.beginPath();
-      ctx.moveTo(8, -32);
-      ctx.lineTo(18, -29);
-      ctx.lineTo(8, -26);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#e58a43";
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(-5, -4);
-      ctx.lineTo(-6, 2);
-      ctx.moveTo(6, -4);
-      ctx.lineTo(7, 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-10, 2);
-      ctx.lineTo(-3, 2);
-      ctx.moveTo(3, 2);
-      ctx.lineTo(10, 2);
-      ctx.stroke();
-      ctx.restore();
+    const chickSprite = elements.gameChickSprite;
+    if (character.id === "chick" && chickSprite) {
+      const viewportWidth = window.innerWidth;
+      const spriteWidth = Math.max(52, Math.min(78, viewportWidth * 0.052));
+      const spriteHeight = Math.max(58, Math.min(88, viewportWidth * 0.058));
+      chickSprite.style.display = "block";
+      chickSprite.style.width = `${spriteWidth}px`;
+      chickSprite.style.height = `${spriteHeight}px`;
+      chickSprite.style.left = `${playerX}px`;
+      chickSprite.style.top = `${playerY - spriteHeight + 9}px`;
+      chickSprite.style.setProperty("--chick-size", `${spriteWidth}px`);
     } else {
-      ctx.font = `${Math.round(rowHeight * 0.82)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      if (chickSprite) chickSprite.style.display = "none";
+      ctx.font = `${Math.round(rowHeight * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
       ctx.fillText(character.emoji, playerX, playerY);
@@ -927,10 +1007,32 @@
           if (car.x > 6.9) car.x = -6.9;
           if (car.x < -6.9) car.x = 6.9;
         }
+        for (const platform of row.platforms) {
+          platform.x += platform.direction * platform.speed * delta;
+          if (platform.x > 7.2) platform.x = -7.2 - platform.width;
+          if (platform.x < -7.2 - platform.width) platform.x = 7.2;
+        }
       }
       game.cameraZ += (game.player.z - game.cameraZ) * Math.min(1, delta * 9);
       const currentRow = createGameRow(game.player.z);
-      if (currentRow.cars.some(car => Math.abs(car.x - game.player.x) < 0.57)) {
+      const carHit = currentRow.cars.some(car => Math.abs(car.x - game.player.x) < 0.57);
+      let waterFall = false;
+      if (currentRow.type === "river" || currentRow.type === "water") {
+        let platform = currentRow.platforms.find(item => item.id === game.player.ridingPlatform);
+        if (!platform || Math.abs(platform.x - game.player.x) > platform.width / 2 + 0.32) {
+          platform = currentRow.platforms.find(item => Math.abs(item.x - game.player.x) <= item.width / 2 + 0.32);
+          game.player.ridingPlatform = platform ? platform.id : null;
+        }
+        if (!platform) {
+          waterFall = true;
+        } else {
+          game.player.x += platform.direction * platform.speed * delta;
+          if (game.player.x < -4.45 || game.player.x > 4.45) waterFall = true;
+        }
+      } else {
+        game.player.ridingPlatform = null;
+      }
+      if (carHit || waterFall) {
         finishSession();
         return;
       }
@@ -958,6 +1060,11 @@
     const modeButton = event.target.closest("[data-mode]");
     if (modeButton) {
       chooseMode(modeButton.dataset.mode);
+      return;
+    }
+    const themeButton = event.target.closest("[data-theme]");
+    if (themeButton) {
+      chooseTheme(themeButton.dataset.theme);
       return;
     }
 
