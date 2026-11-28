@@ -654,9 +654,9 @@ body.is-playing .app-shell { padding-bottom: 0; }
 }
 .theme-art-random { background: #f2f0ff; }
 .theme-art-classic { background: #e7f4e3; }
-.theme-art-antarctic { background: #e1f0f9; }
-.theme-art-arctic { background: #eaf1fb; }
+.theme-art-polar { background: #e1f0f9; }
 .theme-art-desert { background: #fff0d9; }
+.theme-art-city { background: #e4e8ef; }
 .theme-copy { min-width: 0; display: grid; gap: 4px; }
 .theme-copy strong { font-size: 15px; }
 .theme-copy small { color: var(--muted); font-size: 11px; line-height: 1.4; }

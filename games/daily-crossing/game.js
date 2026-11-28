@@ -22,12 +22,12 @@
   const THEMES = {
     random: { name: "全部隨機" },
     classic: { name: "經典（含河川）" },
-    antarctic: { name: "南極" },
-    arctic: { name: "北極" },
-    desert: { name: "沙漠" }
+    polar: { name: "南北極" },
+    desert: { name: "沙漠" },
+    city: { name: "都市" }
   };
-  const RANDOM_THEME_IDS = ["classic", "antarctic", "arctic", "desert"];
-  const isPolar = theme => theme === "antarctic" || theme === "arctic";
+  const RANDOM_THEME_IDS = ["classic", "polar", "desert", "city"];
+  const isPolar = theme => theme === "polar";
   // 遊戲結束後，先停留這麼久（毫秒）讓玩家看清楚結果，再跳出結算視窗。
   const GAME_OVER_DELAY = 750;
   const END_REASONS = {
@@ -39,12 +39,12 @@
     water: {
       icon: "🌊",
       label: "掉進水裡",
-      subtitle: "河裡一定要踩在漂流木上，跳之前先看清楚木頭的位置。"
+      subtitle: "水面上一定要踩在漂流木、浮冰或船隻上，跳之前先看清楚位置。"
     },
     drift: {
       icon: "🪵",
-      label: "被漂流木帶出邊界",
-      subtitle: "漂流木會一直移動，記得趕在被帶出畫面前往前跳。"
+      label: "被漂流物帶出邊界",
+      subtitle: "漂流木、浮冰和船都會一直移動，記得趕在被帶出畫面前往前跳。"
     },
     slow: {
       icon: "⏱️",
@@ -220,6 +220,9 @@
       }
       if (Object.prototype.hasOwnProperty.call(MODES, saved.selectedMode)) {
         state.selectedMode = saved.selectedMode;
+      }
+      if (saved.selectedTheme === "antarctic" || saved.selectedTheme === "arctic") {
+        saved.selectedTheme = "polar"; // 舊版的南極／北極已合併為「南北極」
       }
       if (Object.prototype.hasOwnProperty.call(THEMES, saved.selectedTheme)) {
         state.selectedTheme = saved.selectedTheme;
@@ -749,11 +752,26 @@
   }
 
   // 車種依速度分三種：慢速貨車、一般轎車、快速跑車，速度差距明顯。
-  function makeCar(z, key, direction, x) {
+  function makeCar(z, key, direction, x, theme) {
     const roll = randomForRow(z + key + 40);
     const r2 = randomForRow(z + key + 41);
     const colors = ["#f07861", "#f5c45d", "#73b7d1", "#9c8bd0", "#e98b59", "#7ab77b", "#8dadd8"];
     const color = colors[Math.floor(randomForRow(z + key + 42) * colors.length)];
+    if (theme === "city") {
+      // 都市：腳踏車（小又快）、公車（長又慢）、計程車與一般車輛。
+      if (roll < 0.3) {
+        const bikeColors = ["#e24b4b", "#2f7fd9", "#2fa36b", "#f08a3c", "#8a5bd0"];
+        return { x, direction, speed: 0.85 + r2 * 0.55, color: bikeColors[Math.floor(randomForRow(z + key + 43) * bikeColors.length)], kind: "bike", len: 0.95 };
+      }
+      if (roll < 0.45) {
+        return { x, direction, speed: 0.5 + r2 * 0.25, color: r2 > 0.5 ? "#2f8f6f" : "#d9473f", kind: "bus", len: 2.7 };
+      }
+      if (roll < 0.82) {
+        const taxi = r2 > 0.55;
+        return { x, direction, speed: 1.0 + r2 * 0.6, color: taxi ? "#f5c518" : color, kind: "car", len: 1.46, taxi };
+      }
+      return { x, direction, speed: 2.0 + r2 * 0.8, color: r2 > 0.5 ? "#e24b4b" : "#3f7fd9", kind: "sport", len: 1.3 };
+    }
     if (roll < 0.3) {
       return { x, direction, speed: 0.55 + r2 * 0.3, color, kind: "truck", len: 2.1 };
     }
@@ -774,21 +792,38 @@
 
     if (theme === "classic") {
       type = z <= 0 ? "grass" : roll < 0.15 ? "river" : (z % 6 === 0 || roll > 0.62 ? "grass" : "road");
-    } else if (theme === "antarctic") {
-      type = z <= 0 ? "snow" : roll < 0.3 ? "water" : roll < 0.56 ? "snow" : "road";
-    } else if (theme === "arctic") {
-      type = z <= 0 ? "snow" : roll < 0.22 ? "water" : roll < 0.58 ? "snow" : "road";
+    } else if (theme === "polar") {
+      type = z <= 0 ? "snow" : roll < 0.27 ? "water" : roll < 0.57 ? "snow" : "road";
+    } else if (theme === "city") {
+      type = z <= 0 || z % 5 === 0 || roll < 0.48 ? "pave" : "road";
     } else {
       type = z <= 0 || z % 5 === 0 || roll < 0.62 ? "sand" : "road";
     }
 
-    const row = { z, theme, type, cars: [], platforms: [] };
+    const row = { z, theme, type, cars: [], platforms: [], walkers: [] };
 
     if (type === "road") {
       const direction = randomForRow(z + 3) > 0.5 ? 1 : -1;
-      row.cars.push(makeCar(z, 7, direction, direction > 0 ? -9 : 9));
+      row.cars.push(makeCar(z, 7, direction, direction > 0 ? -9 : 9, theme));
       if (randomForRow(z + 15) > 0.48) {
-        row.cars.push(makeCar(z, 23, -direction, -direction > 0 ? -9.4 : 9.4));
+        row.cars.push(makeCar(z, 23, -direction, -direction > 0 ? -9.4 : 9.4, theme));
+      }
+    }
+
+    if (type === "pave") {
+      // 人行道上的行人與小狗：只是散步的風景，不會傷害玩家。
+      const kinds = ["adult", "adult", "kid", "umbrella", "dog", "adult"];
+      const count = Math.floor(randomForRow(z + 71) * 3.4);
+      for (let i = 0; i < count; i += 1) {
+        row.walkers.push({
+          x: (randomForRow(z + i * 7 + 73) - 0.5) * 9,
+          dz: (randomForRow(z + i * 5 + 79) - 0.5) * 0.36,
+          direction: randomForRow(z + i * 3 + 83) > 0.5 ? 1 : -1,
+          speed: 0.22 + randomForRow(z + i * 11 + 89) * 0.32,
+          kind: kinds[Math.floor(randomForRow(z + i * 13 + 97) * kinds.length)],
+          tone: Math.floor(randomForRow(z + i * 17 + 101) * 6),
+          phase: randomForRow(z + i * 19 + 103) * TAU
+        });
       }
     }
 
@@ -796,12 +831,16 @@
       const direction = randomForRow(z + 39) > 0.5 ? 1 : -1;
       const count = 4;
       for (let i = 0; i < count; i += 1) {
+        // 南北極的海面上，浮冰之外也會有船隻可以搭。
+        const boat = theme === "polar" && randomForRow(z + i + 63) < 0.45;
         row.platforms.push({
           id: `${z}-${i}`,
           x: (i - (count - 1) / 2) * 5.3 + (randomForRow(z + i + 45) - 0.5) * 0.5,
-          width: 1.7 + randomForRow(z + i + 51) * 1.25,
+          width: boat ? 2.3 + randomForRow(z + i + 51) * 0.6 : 1.7 + randomForRow(z + i + 51) * 1.25,
           direction,
-          speed: 0.34 + randomForRow(z + i + 57) * 0.28
+          speed: 0.34 + randomForRow(z + i + 57) * 0.28,
+          kind: boat ? "boat" : "ice",
+          color: ["#d9473f", "#2f6fb3", "#e8943a", "#2f8f83"][Math.floor(randomForRow(z + i + 69) * 4)]
         });
       }
     }
@@ -899,7 +938,7 @@
   const SLOW_LIMIT = 0.5;
   const CAR_WRAP = 10.5;
   const LOG_WRAP = 9.5;
-  const ROW_TOP = { grass: 0.2, sand: 0.2, snow: 0.2, road: 0.04, river: -0.1, water: -0.1 };
+  const ROW_TOP = { grass: 0.2, sand: 0.2, snow: 0.2, pave: 0.2, road: 0.04, river: -0.1, water: -0.1 };
   const BASE_Y = -0.6;
   const view = { cx: 0, cy: 0, focal: 1, camX: 0, camZ: 0, sinP: Math.sin(CAM.pitch), cosP: Math.cos(CAM.pitch) };
   const shadeCache = new Map();
@@ -986,6 +1025,10 @@
     const x0 = car.x - half;
     const x1 = car.x + half;
     flat(ctx, x0 + 0.1, x1 + 0.1, top + 0.004, z - 0.28, z + 0.36, "rgba(24,32,34,.24)");
+    if (car.kind === "bike") {
+      drawBike(ctx, car, row, top);
+      return;
+    }
     drawBox(ctx, x0 + 0.14, x0 + 0.42, top, top + 0.2, z - 0.31, z + 0.31, "#2d383d");
     drawBox(ctx, x1 - 0.42, x1 - 0.14, top, top + 0.2, z - 0.31, z + 0.31, "#2d383d");
     if (car.kind === "truck") {
@@ -1000,6 +1043,16 @@
       drawBox(ctx, cabX0 + 0.04, cabX1 - 0.04, top + 0.62, top + 0.72, z - 0.26, z + 0.26, "#bfe3f0", { top: "#dff3fa" });
       return;
     }
+    if (car.kind === "bus") {
+      // 公車：長長的車身、整排車窗與車頭燈。
+      drawBox(ctx, x0, x1, top + 0.1, top + 0.82, z - 0.32, z + 0.32, car.color, { top: shade(car.color, 1.25) });
+      drawBox(ctx, x0 + 0.08, x1 - 0.08, top + 0.5, top + 0.74, z - 0.335, z - 0.32, "#bfe3f0");
+      drawBox(ctx, x0, x1, top + 0.3, top + 0.37, z - 0.335, z - 0.32, "#f4f1e8");
+      const headX0 = car.direction > 0 ? x1 - 0.05 : x0;
+      drawBox(ctx, headX0, headX0 + 0.05, top + 0.18, top + 0.28, z - 0.26, z + 0.26, "#fff3b0");
+      drawBox(ctx, car.x - 0.2, car.x + 0.2, top + 0.82, top + 0.9, z - 0.18, z + 0.18, "#e8e6dc");
+      return;
+    }
     const low = car.kind === "sport";
     drawBox(ctx, x0, x1, top + 0.1, top + (low ? 0.38 : 0.46), z - 0.3, z + 0.3, car.color);
     drawBox(ctx, car.x - car.len * 0.27, car.x + car.len * 0.27, top + (low ? 0.38 : 0.46), top + (low ? 0.6 : 0.76), z - 0.22, z + 0.22, "#f1f4ee", {
@@ -1007,6 +1060,94 @@
       top: low ? car.color : "#ffffff",
       side: "#c9d3d0"
     });
+    if (car.taxi) {
+      drawBox(ctx, car.x - 0.12, car.x + 0.12, top + 0.76, top + 0.85, z - 0.08, z + 0.08, "#fff6a8");
+    }
+  }
+
+  // 腳踏車：兩個輪子加上低矮車架，騎士戴著安全帽。
+  function drawBike(ctx, car, row, top) {
+    const z = row.z;
+    const d = car.direction;
+    const x = car.x;
+    flat(ctx, x - 0.42, x + 0.5, top + 0.004, z - 0.12, z + 0.2, "rgba(24,32,34,.24)");
+    drawBox(ctx, x - 0.44, x - 0.2, top, top + 0.26, z - 0.05, z + 0.05, "#2d383d");
+    drawBox(ctx, x + 0.2, x + 0.44, top, top + 0.26, z - 0.05, z + 0.05, "#2d383d");
+    drawBox(ctx, x - 0.4, x - 0.24, top + 0.06, top + 0.2, z - 0.056, z - 0.05, "#b8c2c8");
+    drawBox(ctx, x + 0.24, x + 0.4, top + 0.06, top + 0.2, z - 0.056, z - 0.05, "#b8c2c8");
+    drawBox(ctx, x - 0.3, x + 0.3, top + 0.2, top + 0.27, z - 0.04, z + 0.04, car.color);
+    drawBox(ctx, x + d * 0.3 - 0.03, x + d * 0.3 + 0.03, top + 0.27, top + 0.5, z - 0.04, z + 0.04, "#444f58");
+    drawBox(ctx, x + d * 0.3 - 0.1, x + d * 0.3 + 0.1, top + 0.48, top + 0.52, z - 0.1, z + 0.1, "#444f58");
+    // 騎士
+    const rx = x - d * 0.08;
+    drawBox(ctx, rx - 0.07, rx + 0.07, top + 0.26, top + 0.5, z - 0.07, z + 0.07, "#4b5a68");
+    drawBox(ctx, rx - 0.09, rx + 0.09, top + 0.5, top + 0.82, z - 0.1, z + 0.1, car.color === "#e24b4b" ? "#2f7fd9" : "#e24b4b");
+    drawBox(ctx, rx - 0.07, rx + 0.07, top + 0.82, top + 0.98, z - 0.07, z + 0.07, "#f3c9a0", { top: "#f3c9a0" });
+    drawBox(ctx, rx - 0.085, rx + 0.085, top + 0.94, top + 1.02, z - 0.085, z + 0.085, "#f5c518", { top: "#ffd84a" });
+  }
+
+  // 人行道上散步的行人、小朋友、撐傘的人與小狗。
+  function drawWalker(ctx, row, w, top, t) {
+    const x = w.x;
+    const z = row.z + w.dz;
+    const shirts = ["#e24b4b", "#2f7fd9", "#2fa36b", "#f08a3c", "#8a5bd0", "#e8c53a"];
+    const pants = ["#3b4a63", "#4a4f57", "#5d4a3a", "#2f3f55", "#6b5a4a", "#394b48"];
+    const hairs = ["#3a2a20", "#222", "#6b4a2e", "#c9a45a", "#4a3a4f", "#2b2b30"];
+    const phase = t * 0.011 * (0.6 + w.speed * 2) + w.phase;
+    const sw = Math.sin(phase);
+    const bob = Math.abs(sw) * 0.02;
+    flat(ctx, x - 0.2, x + 0.22, top + 0.004, z - 0.1, z + 0.16, "rgba(24,32,34,.2)");
+    if (w.kind === "dog") {
+      const dogC = ["#b98a52", "#8a6a45", "#e8e0cf"][w.tone % 3];
+      const d = w.direction;
+      drawBox(ctx, x - 0.12 + sw * 0.03, x - 0.07 + sw * 0.03, top, top + 0.12, z - 0.05, z + 0.0, shade(dogC, 0.8));
+      drawBox(ctx, x + 0.07 - sw * 0.03, x + 0.12 - sw * 0.03, top, top + 0.12, z - 0.05, z + 0.0, shade(dogC, 0.8));
+      drawBox(ctx, x - 0.15, x + 0.15, top + 0.1 + bob, top + 0.24 + bob, z - 0.07, z + 0.07, dogC);
+      drawBox(ctx, x + d * 0.12, x + d * 0.24, top + 0.16 + bob, top + 0.3 + bob, z - 0.06, z + 0.06, shade(dogC, 1.1));
+      drawBox(ctx, x - d * 0.18, x - d * 0.15, top + 0.2 + bob, top + 0.3 + bob, z - 0.02, z + 0.02, dogC);
+      return;
+    }
+    const s = w.kind === "kid" ? 0.72 : 1;
+    const pb = (dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
+      drawBox(ctx, x + dx0 * s, x + dx1 * s, top + dy0 * s + bob, top + dy1 * s + bob, z + dz0 * s, z + dz1 * s, color, o);
+    const lc = pants[w.tone];
+    pb(-0.07 + sw * 0.05, -0.01 + sw * 0.05, 0, 0.28, -0.04, 0.04, lc);
+    pb(0.01 - sw * 0.05, 0.07 - sw * 0.05, 0, 0.28, -0.04, 0.04, lc);
+    pb(-0.1, 0.1, 0.28, 0.6, -0.06, 0.06, shirts[w.tone], { top: shade(shirts[w.tone], 1.2) });
+    pb(-0.15, -0.1, 0.3, 0.56, -0.04, 0.04, shirts[w.tone]);
+    pb(0.1, 0.15, 0.3, 0.56, -0.04, 0.04, shirts[w.tone]);
+    pb(-0.075, 0.075, 0.6, 0.76, -0.075, 0.075, "#f3c9a0", { top: "#f3c9a0" });
+    pb(-0.085, 0.085, 0.72, 0.8, -0.085, 0.085, hairs[w.tone]);
+    if (w.kind === "umbrella") {
+      pb(-0.01, 0.01, 0.6, 0.96, -0.01, 0.01, "#4a4f57");
+      pb(-0.34, 0.34, 0.94, 1.02, -0.26, 0.26, shirts[(w.tone + 2) % 6], { top: shade(shirts[(w.tone + 2) % 6], 1.25) });
+      pb(-0.2, 0.2, 1.02, 1.08, -0.15, 0.15, shirts[(w.tone + 2) % 6]);
+    }
+  }
+
+  // 南北極的船：紅色（或藍、橘、綠）船身，船尾有小駕駛室與煙囪。
+  function drawBoat(ctx, platform, row, top) {
+    const z = row.z;
+    const x0 = platform.x - platform.width / 2;
+    const x1 = platform.x + platform.width / 2;
+    const d = platform.direction;
+    const hull = platform.color || "#d9473f";
+    const bow = d > 0 ? x1 : x0;
+    const stern = d > 0 ? x0 : x1;
+    flat(ctx, x0 + 0.06, x1 + 0.3, top + 0.004, z - 0.26, z + 0.4, "rgba(8,40,60,.3)");
+    // 船首尖角
+    const bowTip0 = d > 0 ? bow : bow - 0.32;
+    const bowTip1 = d > 0 ? bow + 0.32 : bow;
+    drawBox(ctx, bowTip0, bowTip1, top - 0.04, top + 0.26, z - 0.18, z + 0.18, hull, { top: "#c9a77a" });
+    drawBox(ctx, x0, x1, top - 0.04, top + 0.28, z - 0.32, z + 0.32, hull, { top: "#c9a77a", side: shade(hull, 0.7) });
+    drawBox(ctx, x0, x1, top + 0.17, top + 0.22, z - 0.325, z - 0.32, "#f6f8fa");
+    // 駕駛室與煙囪
+    const c0 = d > 0 ? stern + 0.12 : stern - 0.72;
+    drawBox(ctx, c0, c0 + 0.6, top + 0.28, top + 0.62, z - 0.22, z + 0.22, "#f6f8fa", { top: "#ffffff", side: "#cfd8de" });
+    drawBox(ctx, c0 + 0.08, c0 + 0.52, top + 0.4, top + 0.54, z - 0.225, z - 0.22, "#3d5a73");
+    drawBox(ctx, c0 - 0.03, c0 + 0.63, top + 0.62, top + 0.68, z - 0.26, z + 0.26, hull);
+    drawBox(ctx, c0 + 0.22, c0 + 0.38, top + 0.68, top + 0.9, z - 0.07, z + 0.07, "#e8643c", { top: "#2d383d" });
+    drawBox(ctx, c0 + 0.22, c0 + 0.38, top + 0.84, top + 0.9, z - 0.075, z + 0.075, "#2d383d");
   }
 
   function drawLog(ctx, platform, row, top) {
@@ -1014,6 +1155,10 @@
     const x0 = platform.x - platform.width / 2;
     const x1 = platform.x + platform.width / 2;
     if (isPolar(row.theme)) {
+      if (platform.kind === "boat") {
+        drawBoat(ctx, platform, row, top);
+        return;
+      }
       // 極地：浮冰塊取代漂流木。
       flat(ctx, x0 + 0.06, x1 + 0.06, top + 0.004, z - 0.26, z + 0.38, "rgba(8,40,60,.3)");
       drawBox(ctx, x0, x1, top - 0.04, top + 0.22, z - 0.32, z + 0.32, "#cfe6f2", { top: "#eaf7fd", side: "#9fc3d6" });
@@ -1029,7 +1174,7 @@
   // 裝飾物件：依亂數挑選款式與大小，讓每一排的風景都不太一樣。
   function drawDecor(ctx, row, item, top) {
     const x = item.x;
-    const z = row.z;
+    const z = row.z + (item.zo || 0);
     const k = item.s;
     const r = item.r;
     const bx = (dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
@@ -1088,8 +1233,8 @@
         bx(0.05, 0.15, 0.14, 0.34, 0.05, 0.15, "#ff7fa0");
         bx(0.2, 0.28, 0.14, 0.26, -0.12, -0.04, "#ffffff");
       }
-    } else if (row.theme === "antarctic") {
-      const list = [
+    } else if (row.theme === "polar") {
+      const listA = [
         () => penguin(0, 1),
         () => { penguin(-0.3, 1); penguin(0.32, 0.7); },
         () => { // 冰山
@@ -1136,8 +1281,6 @@
           bx(-0.22, 0.2, 0.34, 0.5, -0.16, 0.16, "#ffffff", { side: "#dbe8f0" });
         }
       ];
-      list[Math.min(list.length - 1, Math.floor(r * list.length))]();
-    } else if (row.theme === "arctic") {
       const spruce = (ox, sc) => {
         bs(ox, sc, -0.09, 0.09, 0, 0.35, -0.09, 0.09, "#6b4a30");
         bs(ox, sc, -0.46, 0.46, 0.3, 0.6, -0.46, 0.46, "#2f6b55", { top: "#f4fbff", side: "#245443" });
@@ -1145,7 +1288,7 @@
         bs(ox, sc, -0.22, 0.22, 0.9, 1.2, -0.22, 0.22, "#3a7f62", { top: "#f8fcff", side: "#2d6652" });
         bs(ox, sc, -0.1, 0.1, 1.2, 1.45, -0.1, 0.1, "#44896a", { top: "#ffffff" });
       };
-      const list = [
+      const listB = [
         () => spruce(0, 1),
         () => { spruce(-0.3, 0.85); spruce(0.35, 0.6); },
         () => { // 北極熊
@@ -1206,6 +1349,162 @@
           bx(-0.65, -0.05, 0.66, 0.7, 0.2, 0.25, "#6b4a30");
         }
       ];
+      const listC = [
+        () => { // 擱淺的破冰船
+          bx(-0.95, 0.95, 0, 0.34, -0.3, 0.3, "#d9473f", { top: "#c9a77a", side: "#a0322c" });
+          bx(0.95, 1.2, 0, 0.3, -0.18, 0.18, "#d9473f", { top: "#c9a77a" });
+          bx(-0.95, 0.95, 0.2, 0.25, -0.31, -0.3, "#ffffff");
+          bx(-0.75, -0.15, 0.34, 0.78, -0.22, 0.22, "#f6f8fa", { top: "#ffffff", side: "#cfd8de" });
+          bx(-0.68, -0.22, 0.5, 0.66, -0.23, -0.22, "#3d5a73");
+          bx(-0.55, -0.35, 0.78, 1.1, -0.08, 0.08, "#e8643c", { top: "#2d383d" });
+          bx(-0.5, 0.0, 0.0, 0.14, -0.42, -0.3, "#eef7fc", { top: "#ffffff" });
+        },
+        () => { // 小漁船與雪橇
+          bx(-0.6, 0.6, 0, 0.22, -0.22, 0.22, "#2f6fb3", { top: "#c9a77a", side: "#245485" });
+          bx(0.6, 0.8, 0, 0.2, -0.12, 0.12, "#2f6fb3");
+          bx(-0.4, -0.05, 0.22, 0.5, -0.16, 0.16, "#f6f8fa", { top: "#ffffff" });
+          bx(-0.3, -0.15, 0.34, 0.44, -0.17, -0.16, "#3d5a73");
+          bx(-0.7, 0.7, 0, 0.1, 0.3, 0.45, "#eef7fc", { top: "#ffffff" });
+        }
+      ];
+      const list = listA.concat(listB, listC);
+      list[Math.min(list.length - 1, Math.floor(r * list.length))]();
+    } else if (row.theme === "city") {
+      const frac = v => v - Math.floor(v);
+      const walls = ["#e8c4a0", "#f1d9a8", "#c9d8e8", "#e9b8b0", "#cfe0c4", "#d8cfe6"];
+      const wall = walls[Math.floor(frac(r * 53) * walls.length)];
+      const roofs = ["#c0503a", "#7a6a5a", "#4a6fa5", "#8a4a3a"];
+      const roof = roofs[Math.floor(frac(r * 71) * roofs.length)];
+      // 在建築正面（朝向鏡頭的那一面）貼上一格一格的窗戶。
+      const windows = (hw, hd, y0, y1, cols, rows, lit) => {
+        const cw = (hw * 2) / cols;
+        const rh = (y1 - y0) / rows;
+        for (let c = 0; c < cols; c += 1) {
+          for (let rr = 0; rr < rows; rr += 1) {
+            const on = randomForRow(z * 5.1 + item.x * 1.3 + c * 3.7 + rr * 7.9) < lit;
+            bx(-hw + c * cw + cw * 0.22, -hw + (c + 1) * cw - cw * 0.22, y0 + rr * rh + rh * 0.2, y0 + (rr + 1) * rh - rh * 0.25, -hd - 0.025, -hd, on ? "#ffe9a0" : "#9cc3d8");
+          }
+        }
+      };
+      const person = (ox, sc, shirt) => {
+        bs(ox, sc, -0.07, -0.01, 0, 0.28, -0.04, 0.04, "#3b4a63");
+        bs(ox, sc, 0.01, 0.07, 0, 0.28, -0.04, 0.04, "#3b4a63");
+        bs(ox, sc, -0.1, 0.1, 0.28, 0.6, -0.06, 0.06, shirt);
+        bs(ox, sc, -0.15, -0.1, 0.3, 0.56, -0.04, 0.04, shirt);
+        bs(ox, sc, 0.1, 0.15, 0.3, 0.56, -0.04, 0.04, shirt);
+        bs(ox, sc, -0.075, 0.075, 0.6, 0.76, -0.075, 0.075, "#f3c9a0");
+        bs(ox, sc, -0.085, 0.085, 0.72, 0.8, -0.085, 0.085, "#3a2a20");
+      };
+      const lamp = () => {
+        bx(-0.03, 0.03, 0, 1.45, -0.03, 0.03, "#3d4650");
+        bx(0, 0.34, 1.42, 1.48, -0.025, 0.025, "#3d4650");
+        bx(0.26, 0.42, 1.36, 1.44, -0.06, 0.06, "#fff3b0", { top: "#ffffff" });
+        bx(-0.09, 0.09, 0, 0.1, -0.09, 0.09, "#4a525b");
+      };
+      const trafficLight = () => {
+        bx(-0.03, 0.03, 0, 1.1, -0.03, 0.03, "#3d4650");
+        bx(-0.09, 0.09, 0.95, 1.4, -0.08, 0.08, "#2b3138", { top: "#3d4650" });
+        bx(-0.05, 0.05, 1.26, 1.34, -0.09, -0.08, "#e24b4b");
+        bx(-0.05, 0.05, 1.14, 1.22, -0.09, -0.08, "#f5c518");
+        bx(-0.05, 0.05, 1.02, 1.1, -0.09, -0.08, "#4cc46a");
+      };
+      const roadSign = () => {
+        bx(-0.025, 0.025, 0, 1.05, -0.025, 0.025, "#8a949c");
+        bx(-0.2, 0.2, 0.85, 1.25, -0.03, 0.03, frac(r * 31) > 0.5 ? "#2f6fb3" : "#e24b4b", { top: "#ffffff" });
+        bx(-0.14, 0.14, 0.97, 1.13, -0.036, -0.03, "#ffffff");
+      };
+      const roadList = [lamp, trafficLight, roadSign];
+      const fullList = [
+        () => { // 小房子
+          bx(-0.45, 0.45, 0, 0.6, -0.38, 0.38, wall, { top: shade(wall, 1.15), side: shade(wall, 0.75) });
+          bx(-0.52, 0.52, 0.6, 0.72, -0.44, 0.44, roof, { top: shade(roof, 1.2), side: shade(roof, 0.7) });
+          bx(-0.38, 0.38, 0.72, 0.86, -0.3, 0.3, roof, { top: shade(roof, 1.25), side: shade(roof, 0.7) });
+          bx(-0.22, 0.22, 0.86, 0.98, -0.18, 0.18, roof, { top: shade(roof, 1.3) });
+          bx(0.18, 0.3, 0.8, 1.15, 0.04, 0.16, "#8a5a44");
+          bx(-0.34, -0.08, 0, 0.36, -0.4, -0.38, "#7a5232");
+          bx(0.1, 0.34, 0.22, 0.46, -0.4, -0.38, "#bfe3f0");
+        },
+        () => { // 兩層透天厝
+          bx(-0.4, 0.4, 0, 0.95, -0.35, 0.35, wall, { top: shade(wall, 1.15), side: shade(wall, 0.75) });
+          bx(-0.46, 0.46, 0.95, 1.05, -0.4, 0.4, "#6a7a8a", { top: "#8a9aaa" });
+          bx(-0.12, 0.12, 0, 0.34, -0.37, -0.35, "#7a5232");
+          windows(0.4, 0.35, 0.45, 0.9, 3, 1, 0.5);
+          bx(-0.34, 0.34, 0.5, 0.56, -0.42, -0.35, "#c9533e");
+        },
+        () => { // 高樓
+          const hh = 2.0 + frac(r * 97) * 1.0;
+          bx(-0.5, 0.5, 0, hh, -0.42, 0.42, "#7d8fa3", { top: "#9fb0c2", side: "#5f7083" });
+          bx(-0.53, 0.53, hh - 0.08, hh + 0.06, -0.45, 0.45, "#5f7083", { top: "#8ea0b3" });
+          bx(-0.06, 0.06, hh + 0.06, hh + 0.5, -0.04, 0.04, "#c9d2da");
+          bx(-0.18, 0.18, 0, 0.22, -0.45, -0.42, "#2b3a46");
+          windows(0.5, 0.42, 0.3, hh - 0.15, 4, Math.round(hh * 4), 0.35);
+        },
+        () => { // 玻璃大樓
+          const hh = 2.4 + frac(r * 89) * 0.7;
+          bx(-0.46, 0.46, 0, hh, -0.4, 0.4, "#4f7fa8", { top: "#8fc0e0", side: "#3a5f80" });
+          bx(-0.3, 0.3, hh, hh + 0.3, -0.26, 0.26, "#5f8fb8", { top: "#a0d0ee", side: "#3f6a8a" });
+          bx(-0.02, 0.02, hh + 0.3, hh + 0.75, -0.02, 0.02, "#e24b4b");
+          bx(-0.46, 0.46, 0, 0.2, -0.43, -0.4, "#2b3a46");
+          windows(0.46, 0.4, 0.28, hh - 0.1, 5, Math.round(hh * 4), 0.15);
+        },
+        () => { // 公寓
+          const hh = 1.4 + frac(r * 61) * 0.5;
+          bx(-0.48, 0.48, 0, hh, -0.4, 0.4, wall, { top: shade(wall, 1.15), side: shade(wall, 0.75) });
+          bx(-0.5, 0.5, hh, hh + 0.08, -0.42, 0.42, "#7a6a5a", { top: "#9a8a7a" });
+          bx(-0.14, 0.14, 0, 0.3, -0.42, -0.4, "#3b4a57");
+          windows(0.48, 0.4, 0.35, hh - 0.1, 3, 3, 0.45);
+          for (let n = 0; n < 3; n += 1) {
+            bx(-0.4 + n * 0.3, -0.2 + n * 0.3, 0.66, 0.72, -0.5, -0.4, "#6a7a8a");
+          }
+        },
+        () => { // 商店
+          bx(-0.5, 0.5, 0, 0.8, -0.38, 0.38, wall, { top: shade(wall, 1.15), side: shade(wall, 0.75) });
+          bx(-0.55, 0.55, 0.8, 0.88, -0.42, 0.42, "#6a7a8a", { top: "#8a9aaa" });
+          bx(-0.52, 0.52, 0.42, 0.5, -0.5, -0.38, frac(r * 43) > 0.5 ? "#e24b4b" : "#2f8f6f");
+          bx(-0.4, -0.05, 0.08, 0.4, -0.385, -0.38, "#bfe3f0");
+          bx(0.1, 0.4, 0.08, 0.4, -0.385, -0.38, "#bfe3f0");
+          bx(-0.3, 0.3, 0.58, 0.74, -0.395, -0.38, "#fff3b0");
+        },
+        lamp,
+        () => { // 公車亭
+          bx(-0.5, 0.5, 0.7, 0.78, -0.25, 0.25, "#4a6fa5", { top: "#6a8fc5" });
+          bx(-0.46, -0.42, 0, 0.7, -0.2, -0.16, "#8a949c");
+          bx(0.42, 0.46, 0, 0.7, -0.2, -0.16, "#8a949c");
+          bx(-0.4, 0.4, 0.1, 0.62, 0.2, 0.23, "#bfe3f0");
+          bx(-0.3, 0.3, 0, 0.16, -0.1, 0.1, "#9b7044", { top: "#b88a58" });
+        },
+        () => { // 行道樹
+          bx(-0.3, 0.3, 0, 0.16, -0.3, 0.3, "#8a949c", { top: "#6b5a3a" });
+          bx(-0.06, 0.06, 0.16, 0.8, -0.06, 0.06, "#7a5232");
+          bx(-0.38, 0.38, 0.7, 1.15, -0.38, 0.38, "#4f9d52");
+          bx(-0.24, 0.24, 1.15, 1.45, -0.24, 0.24, "#63b266");
+        },
+        () => { person(-0.25, 1, "#e24b4b"); person(0.3, 0.75, "#2f7fd9"); },
+        () => { // 停放的腳踏車
+          bx(-0.5, 0.5, 0, 0.1, -0.1, 0.1, "#8a949c");
+          bx(-0.4, -0.16, 0.1, 0.34, -0.04, 0.04, "#2d383d");
+          bx(0.16, 0.4, 0.1, 0.34, -0.04, 0.04, "#2d383d");
+          bx(-0.28, 0.28, 0.3, 0.36, -0.03, 0.03, "#2fa36b");
+          bx(0.26, 0.32, 0.36, 0.58, -0.03, 0.03, "#444f58");
+          bx(-0.32, -0.2, 0.36, 0.42, -0.04, 0.04, "#444f58");
+        },
+        () => { // 郵筒與消防栓
+          bx(-0.35, -0.05, 0, 0.55, -0.15, 0.15, "#d9473f", { top: "#e86a60", side: "#a8332d" });
+          bx(-0.37, -0.03, 0.55, 0.62, -0.17, 0.17, "#a8332d");
+          bx(0.15, 0.3, 0, 0.32, -0.08, 0.08, "#e24b4b", { top: "#ff7a6a" });
+          bx(0.12, 0.33, 0.28, 0.34, -0.1, 0.1, "#e24b4b");
+        },
+        trafficLight,
+        () => { // 咖啡座
+          bx(-0.02, 0.02, 0, 0.9, -0.02, 0.02, "#6a7782");
+          bx(-0.48, 0.48, 0.86, 0.94, -0.4, 0.4, "#f08a3c", { top: "#ffb066" });
+          bx(-0.28, 0.28, 0.94, 1.02, -0.22, 0.22, "#f08a3c");
+          bx(-0.3, 0.3, 0.4, 0.45, -0.28, 0.28, "#f4f1e8");
+          bx(-0.32, -0.26, 0, 0.4, -0.04, 0.04, "#6a7782");
+          person(0.1, 0.8, "#8a5bd0");
+        }
+      ];
+      const list = row.type === "road" ? roadList : fullList;
       list[Math.min(list.length - 1, Math.floor(r * list.length))]();
     } else {
       const list = [
@@ -1329,6 +1628,7 @@
   function drawGroundDetails(ctx, row, top) {
     const z = row.z;
     const desert = row.theme === "desert";
+    const city = row.theme === "city";
     for (let i = 0; i < 4; i += 1) {
       if (randomForRow(z * 17.3 + i * 5.9 + 201) < 0.42) {
         continue;
@@ -1354,6 +1654,17 @@
         } else { // 腳印
           flat(ctx, x, x + 0.12, top + 0.005, dz, dz + 0.16, "rgba(150,105,50,.3)");
           flat(ctx, x + 0.22, x + 0.34, top + 0.005, dz + 0.2, dz + 0.36, "rgba(150,105,50,.3)");
+        }
+      } else if (city) {
+        if (pick < 0.3) { // 人孔蓋
+          drawBox(ctx, x, x + 0.22, top, top + 0.02, dz, dz + 0.16, "#6e757c", { top: "#838b93" });
+        } else if (pick < 0.52) { // 水漬
+          flat(ctx, x, x + 0.4, top + 0.005, dz, dz + 0.2, "rgba(120,170,200,.35)");
+        } else if (pick < 0.76) { // 落葉
+          drawBox(ctx, x, x + 0.08, top, top + 0.02, dz, dz + 0.06, "#d98b3a");
+          drawBox(ctx, x + 0.14, x + 0.21, top, top + 0.02, dz + 0.05, dz + 0.1, "#c4552f");
+        } else { // 紙杯
+          drawBox(ctx, x, x + 0.07, top, top + 0.1, dz, dz + 0.07, "#f2efe6");
         }
       } else if (pick < 0.3) { // 雪堆
         drawBox(ctx, x, x + 0.3, top, top + 0.1, dz, dz + 0.16, "#ffffff", { side: "#d6e6f0" });
@@ -1392,6 +1703,29 @@
     ctx.globalAlpha = 1;
   }
 
+  // 場景裝飾（只放在可玩範圍之外）。
+  function drawRowDecor(ctx, row, top) {
+    const z = row.z;
+    const decor = [];
+    const chance = row.theme === "city" ? (row.type === "road" ? 0.5 : 0.2)
+      : row.type === "sand" ? 0.38 : row.type === "snow" ? 0.4 : 0.35;
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < 4; i += 1) {
+        if (randomForRow(z * 13.7 + i * 3.1 + side * 5.3 + 101) < chance) {
+          continue;
+        }
+        decor.push({
+          zo: row.theme === "city" && row.type === "road" ? 0.34 : 0,
+          x: side * (4.9 + i * 2 + randomForRow(z * 7.3 + i + side * 9.1) * 0.6),
+          r: randomForRow(z * 3.9 + i * 7.7 + side * 2.3 + 55),
+          s: 0.85 + randomForRow(z * 2.1 + i * 5.3 + side * 4.1 + 17) * 0.45
+        });
+      }
+    }
+    decor.sort((a, b) => Math.abs(b.x - view.camX) - Math.abs(a.x - view.camX));
+    decor.forEach(item => drawDecor(ctx, row, item, top));
+  }
+
   function drawRow(ctx, row, t) {
     const z = row.z;
     const z0 = z - 0.5;
@@ -1405,19 +1739,24 @@
     let frontC;
 
     if (row.type === "road") {
-      topC = row.theme === "desert" ? "#71665b" : row.theme === "antarctic" ? "#5a6f7e" : row.theme === "arctic" ? "#667682" : "#5d6b70";
+      topC = row.theme === "desert" ? "#71665b" : row.theme === "polar" ? "#667682" : row.theme === "city" ? "#4a5057" : "#5d6b70";
       frontC = shade(topC, 0.68);
     } else if (row.type === "river" || sea) {
       topC = !sea ? (alt ? "#4a9ab2" : "#4c9bb1")
-        : row.theme === "arctic" ? (alt ? "#3a86a6" : "#3f8aa9")
+        : row.theme === "polar" ? (alt ? "#3487ae" : "#3a8cb3")
         : (alt ? "#2f93bd" : "#3598c1");
       frontC = shade(topC, 0.62);
     } else if (row.type === "sand") {
       topC = alt ? "#ebc078" : "#e5b96d";
       frontC = shade(topC, 0.8);
     } else if (row.type === "snow") {
-      topC = row.theme === "antarctic" ? (alt ? "#e1f0f9" : "#d8eaf6") : (alt ? "#fbfdff" : "#f1f7fc");
-      frontC = row.theme === "antarctic" ? "#a9c9dc" : "#c4d3e0";
+      // 南北極：依區段交替偏藍（南極冰原）與偏白（北極雪地）的雪色。
+      const bluish = randomForRow(Math.floor(z / 4) + 9) < 0.5;
+      topC = bluish ? (alt ? "#e1f0f9" : "#d8eaf6") : (alt ? "#fbfdff" : "#f1f7fc");
+      frontC = bluish ? "#a9c9dc" : "#c4d3e0";
+    } else if (row.type === "pave") {
+      topC = alt ? "#cfd2d6" : "#c6c9ce";
+      frontC = "#9a9ea6";
     } else {
       topC = alt ? "#9bd58c" : "#91ce83";
       frontC = "#6fae65";
@@ -1442,6 +1781,16 @@
           const dz = z0 + 0.06 + randomForRow(z * 11 + i * 5.1 + 3) * 0.6;
           flat(ctx, dx, dx + 0.5 + randomForRow(z + i) * 0.8, top + 0.005, dz, dz + 0.12 + randomForRow(z * 3 + i) * 0.14, drift);
         }
+      }
+      if (row.theme === "city") {
+        if (randomForRow(z * 3.3 + 88) < 0.4) {
+          // 斑馬線
+          const cx = (randomForRow(z * 1.7 + 14) - 0.5) * 6;
+          for (let n = -3; n <= 3; n += 1) {
+            flat(ctx, cx + n * 0.3, cx + n * 0.3 + 0.17, top + 0.005, z0 + 0.1, z1 - 0.1, "rgba(245,245,240,.85)");
+          }
+        }
+        drawRowDecor(ctx, row, top);
       }
       row.cars
         .slice()
@@ -1496,6 +1845,17 @@
         flat(ctx, x, x + 0.9 + randomForRow(z + i * 9) * 1.2, top + 0.004, dz, dz + 0.04, "rgba(140,180,214,.3)");
       }
       drawGroundDetails(ctx, row, top);
+    } else if (row.type === "pave") {
+      // 人行道磚縫
+      for (let x = Math.floor(L / 2) * 2; x < R; x += 2) {
+        flat(ctx, x, x + 0.03, top + 0.004, z0, z1, "rgba(110,116,124,.3)");
+      }
+      flat(ctx, L, R, top + 0.004, z - 0.02, z + 0.02, "rgba(110,116,124,.18)");
+      drawGroundDetails(ctx, row, top);
+      row.walkers
+        .slice()
+        .sort((a, b) => Math.abs(b.x - view.camX) - Math.abs(a.x - view.camX))
+        .forEach(walker => drawWalker(ctx, row, walker, top, t));
     } else {
       ctx.fillStyle = "rgba(55,125,62,.24)";
       for (let i = 0; i < 9; i += 1) {
@@ -1505,23 +1865,7 @@
       }
     }
 
-    // 場景裝飾只放在可玩範圍之外，不影響路線判斷。
-    const decor = [];
-    const chance = row.type === "sand" ? 0.38 : row.type === "snow" ? 0.4 : 0.35;
-    for (let side = -1; side <= 1; side += 2) {
-      for (let i = 0; i < 4; i += 1) {
-        if (randomForRow(z * 13.7 + i * 3.1 + side * 5.3 + 101) < chance) {
-          continue;
-        }
-        decor.push({
-          x: side * (4.9 + i * 2 + randomForRow(z * 7.3 + i + side * 9.1) * 0.6),
-          r: randomForRow(z * 3.9 + i * 7.7 + side * 2.3 + 55),
-          s: 0.85 + randomForRow(z * 2.1 + i * 5.3 + side * 4.1 + 17) * 0.45
-        });
-      }
-    }
-    decor.sort((a, b) => Math.abs(b.x - view.camX) - Math.abs(a.x - view.camX));
-    decor.forEach(item => drawDecor(ctx, row, item, top));
+    drawRowDecor(ctx, row, top);
   }
 
   function getStandHeight(row) {
@@ -1719,6 +2063,11 @@
         car.x += car.direction * car.speed * delta;
         if (car.x > CAR_WRAP) car.x = -CAR_WRAP;
         if (car.x < -CAR_WRAP) car.x = CAR_WRAP;
+      }
+      for (const walker of row.walkers) {
+        walker.x += walker.direction * walker.speed * delta;
+        if (walker.x > 5.2) { walker.x = 5.2; walker.direction = -1; }
+        if (walker.x < -5.2) { walker.x = -5.2; walker.direction = 1; }
       }
       for (const platform of row.platforms) {
         platform.x += platform.direction * platform.speed * delta;
