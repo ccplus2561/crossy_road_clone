@@ -658,6 +658,7 @@ body.is-playing .app-shell { padding-bottom: 0; }
 .theme-art-desert { background: #fff0d9; }
 .theme-art-city { background: #e4e8ef; }
 .theme-art-island { background: #d9f4f1; }
+.theme-art-japan { background: #fde6ee; }
 .theme-copy { min-width: 0; display: grid; gap: 4px; }
 .theme-copy strong { font-size: 15px; }
 .theme-copy small { color: var(--muted); font-size: 11px; line-height: 1.4; }
