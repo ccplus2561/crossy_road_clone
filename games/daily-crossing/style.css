@@ -619,7 +619,7 @@ body.is-playing .app-shell { padding-bottom: 0; }
 .themes-heading p { margin: 0; color: var(--muted); font-size: 13px; }
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
 }
 @media (max-width: 1100px) {
@@ -661,6 +661,7 @@ body.is-playing .app-shell { padding-bottom: 0; }
 .theme-art-japan { background: #fde6ee; }
 .theme-art-jungle { background: #dff3dc; }
 .theme-art-volcano { background: #ffe1d2; }
+.theme-art-jurassic { background: #e4f1c9; }
 .theme-art-halloween { background: #ece1f7; }
 .theme-art-xmas { background: #e3f1ee; }
 .theme-copy { min-width: 0; display: grid; gap: 4px; }
@@ -668,6 +669,12 @@ body.is-playing .app-shell { padding-bottom: 0; }
 .theme-copy small { color: var(--muted); font-size: 11px; line-height: 1.4; }
 .theme-select-label { grid-column: 2; color: #8b978c; font-size: 11px; font-weight: 900; }
 .theme-card.is-selected .theme-select-label { color: var(--green-dark); }
+/* 桌面版 6×2：卡片改成直式排列，文字才有足夠寬度。 */
+@media (min-width: 1101px) {
+  .theme-card { min-height: 148px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; align-items: start; align-content: start; gap: 9px; padding: 12px; }
+  .theme-art { width: 46px; height: 46px; grid-row: auto; font-size: 26px; }
+  .theme-select-label { grid-column: auto; align-self: end; }
+}
 
 /* 遊戲畫面與大廳一致，使用完整可視區域。 */
 body.is-playing {

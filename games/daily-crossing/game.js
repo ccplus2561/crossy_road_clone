@@ -29,34 +29,51 @@
     japan: { name: "和風" },
     jungle: { name: "叢林" },
     volcano: { name: "火山" },
+    jurassic: { name: "侏羅紀" },
     halloween: { name: "萬聖夜" },
     xmas: { name: "聖誕" }
   };
-  const RANDOM_THEME_IDS = ["classic", "polar", "desert", "city", "island", "japan", "jungle", "volcano", "halloween", "xmas"];
+  const RANDOM_THEME_IDS = ["classic", "polar", "desert", "city", "island", "japan", "jungle", "volcano", "jurassic", "halloween", "xmas"];
   // 新主題共用的設定：地面／道路／水面顏色、漂流物、散步的動物、天空顏色。
-  const NEW_THEMES = { jungle: 1, volcano: 1, halloween: 1, xmas: 1 };
+  const NEW_THEMES = { jungle: 1, volcano: 1, jurassic: 1, halloween: 1, xmas: 1 };
   const GROUND_TOP = {
     jungle: ["#4f9d4a", "#489444", "#2f6b33"],
     volcano: ["#4a4244", "#443c3e", "#2a2325"],
+    jurassic: ["#5f9a3c", "#58903a", "#36612b"],
     halloween: ["#5d5080", "#564a78", "#372e52"],
     xmas: ["#fbfdff", "#f0f6fb", "#c4d3e0"]
   };
-  const ROAD_TOP = { jungle: "#86694a", volcano: "#3a3436", halloween: "#3d3750", xmas: "#7d8998" };
-  const ROAD_DASH = { jungle: "rgba(240,224,170,.8)", volcano: "rgba(255,150,70,.85)", halloween: "rgba(255,170,60,.85)" };
+  const ROAD_TOP = { jungle: "#86694a", volcano: "#3a3436", jurassic: "#8c6b46", halloween: "#3d3750", xmas: "#7d8998" };
+  const ROAD_DASH = { jungle: "rgba(240,224,170,.8)", volcano: "rgba(255,150,70,.85)", jurassic: "rgba(236,208,150,.5)", halloween: "rgba(255,170,60,.85)" };
   const WATER_TOP = {
     jungle: ["#3f8f6c", "#43956f"],
     volcano: ["#e8541c", "#f26a22"],
+    jurassic: ["#2f7f86", "#34878e"],
     halloween: ["#4d3b66", "#55426f"],
     xmas: ["#6cb4d8", "#74bbdc"]
   };
   const THEME_PLATFORMS = {
     jungle: [["trunk", 2.4], ["lily", 1.6], ["trunk", 2.8], ["lily", 1.9]],
     volcano: [["obsidian", 1.8], ["obsidian", 2.2]],
+    jurassic: [["trunk", 2.6], ["lily", 2.0], ["trunk", 3.0], ["lily", 1.8]],
     halloween: [["coffin", 2.2], ["pumpkin", 1.8], ["coffin", 2.5]],
     xmas: [["sleigh", 2.4], ["ice", 1.8], ["sleigh", 2.8]]
   };
+  // 固定不動的踏腳石：水面、岩漿上不會漂移的荷葉與石頭（整排固定，格與格之間留有小縫隙）。
+  const STILL_PLATFORMS = {
+    classic: [["lily", 1.6], ["rock", 1.5]],
+    polar: [["ice", 1.8], ["rock", 1.5]],
+    island: [["rock", 1.5], ["rock", 1.8]],
+    japan: [["rock", 1.6], ["lily", 1.6]],
+    jungle: [["lily", 1.7], ["rock", 1.5]],
+    volcano: [["obsidian", 1.6], ["obsidian", 1.9]],
+    jurassic: [["lily", 1.8], ["rock", 1.6], ["fossil", 1.7]],
+    halloween: [["rock", 1.5], ["pumpkin", 1.5]],
+    xmas: [["ice", 1.8], ["rock", 1.5]]
+  };
   const THEME_WALKERS = {
     jungle: ["hippo", "croc", "monkey", "monkey", "croc"],
+    jurassic: ["compy", "compy", "ptero", "compy"],
     halloween: ["ghost", "bat", "ghost", "bat"],
     xmas: ["reindeer", "reindeer"]
   };
@@ -64,6 +81,7 @@
     base: ["#a7d7ea", "#dff1ec"],
     jungle: ["#86cfae", "#dff2cf"],
     volcano: ["#4a2a30", "#e58b4b"],
+    jurassic: ["#8ccbb0", "#f6e2a6"],
     halloween: ["#241d4a", "#7b4b84"],
     xmas: ["#a9c9ea", "#f3f7fb"]
   };
@@ -804,8 +822,15 @@
       return selectedTheme;
     }
     // 隨機主題以數個地面區段為單位切換，讓風景自然連續。
-    const region = Math.floor(z / 3);
-    return RANDOM_THEME_IDS[Math.floor(randomForRow(region + 731 + game.themeSeed) * RANDOM_THEME_IDS.length)];
+    // 每個主題連續維持約 14 排，且不會連續出現同一個主題。
+    const region = Math.floor((z + 4) / 14);
+    const n = RANDOM_THEME_IDS.length;
+    const pick = r => Math.floor(randomForRow(r + 731 + game.themeSeed) * n);
+    let idx = pick(region);
+    if (idx === pick(region - 1)) {
+      idx = (idx + 1 + Math.floor(randomForRow(region + 977 + game.themeSeed) * (n - 1))) % n;
+    }
+    return RANDOM_THEME_IDS[idx];
   }
 
   // 車種依速度分三種：慢速貨車、一般轎車、快速跑車，速度差距明顯。
@@ -828,6 +853,17 @@
         return { x, direction, speed: 1.0 + r2 * 0.6, color: taxi ? "#f5c518" : color, kind: "car", len: 1.46, taxi };
       }
       return { x, direction, speed: 2.0 + r2 * 0.8, color: r2 > 0.5 ? "#e24b4b" : "#3f7fd9", kind: "sport", len: 1.3 };
+    }
+    if (theme === "jurassic") {
+      // 侏羅紀：活生生的恐龍在路上奔跑——迅猛龍（小又快）、暴龍（中速）、三角龍（長又慢）。
+      const pal = (list, k) => list[Math.floor(randomForRow(z + key + k) * list.length)];
+      if (roll < 0.4) {
+        return { x, direction, speed: 2.0 + r2 * 0.9, color: pal(["#e0803a", "#c8553a", "#3f9f6a"], 43), kind: "raptor", len: 1.3 };
+      }
+      if (roll < 0.75) {
+        return { x, direction, speed: 1.0 + r2 * 0.5, color: pal(["#6a9a3a", "#8a7a3a", "#5a8a6a"], 43), kind: "trex", len: 2.1 };
+      }
+      return { x, direction, speed: 0.55 + r2 * 0.3, color: pal(["#6f9fb3", "#9a8ac4", "#c28a5a"], 43), kind: "trike", len: 2.0 };
     }
     if (roll < 0.3) {
       return { x, direction, speed: 0.55 + r2 * 0.3, color, kind: "truck", len: 2.1 };
@@ -859,6 +895,8 @@
       type = z <= 0 ? "grass" : roll < 0.27 ? "river" : roll < 0.6 ? "grass" : "road";
     } else if (theme === "volcano") {
       type = z <= 0 ? "sand" : roll < 0.27 ? "water" : roll < 0.6 ? "sand" : "road";
+    } else if (theme === "jurassic") {
+      type = z <= 0 ? "grass" : roll < 0.24 ? "river" : roll < 0.58 ? "grass" : "road";
     } else if (theme === "halloween") {
       type = z <= 0 ? "grass" : roll < 0.22 ? "river" : roll < 0.58 ? "grass" : "road";
     } else if (theme === "xmas") {
@@ -953,6 +991,29 @@
     if (type === "river" || type === "water") {
       const direction = randomForRow(z + 39) > 0.5 ? 1 : -1;
       const count = 7;
+      // 約三成的水面／岩漿是固定的踏腳石：荷葉、石頭不會漂移，可以安心站著想下一步。
+      const still = z > 0 && randomForRow(z + 301) < 0.3;
+      if (still) {
+        const pool = STILL_PLATFORMS[theme] || STILL_PLATFORMS.classic;
+        let skipped = false;
+        for (let i = 0; i < 9; i += 1) {
+          const skip = !skipped && randomForRow(z + i + 317) < 0.12;
+          skipped = skip;
+          if (skip) continue;
+          const sp = pool[Math.floor(randomForRow(z + i + 311) * pool.length)];
+          row.platforms.push({
+            id: `${z}-${i}`,
+            x: (i - 4) * 2.3 + (randomForRow(z + i + 321) - 0.5) * 0.4,
+            width: sp[1] + randomForRow(z + i + 327) * 0.25,
+            direction: 1,
+            speed: 0,
+            kind: sp[0],
+            color: ["#d9473f", "#2f6fb3", "#e8943a", "#2f8f83"][Math.floor(randomForRow(z + i + 69) * 4)]
+          });
+        }
+        game.rows.set(z, row);
+        return row;
+      }
       for (let i = 0; i < count; i += 1) {
         // 南北極的海面上，浮冰之外也會有船隻可以搭。
         const boat = theme === "polar" && randomForRow(z + i + 63) < 0.45;
@@ -1167,6 +1228,10 @@
       drawBike(ctx, car, row, top);
       return;
     }
+    if (car.kind === "raptor" || car.kind === "trex" || car.kind === "trike") {
+      drawDino(ctx, car, row, top);
+      return;
+    }
     drawBox(ctx, x0 + 0.14, x0 + 0.42, top, top + 0.2, z - 0.31, z + 0.31, "#2d383d");
     drawBox(ctx, x1 - 0.42, x1 - 0.14, top, top + 0.2, z - 0.31, z + 0.31, "#2d383d");
     if (car.kind === "truck") {
@@ -1201,6 +1266,85 @@
     if (car.taxi) {
       drawBox(ctx, car.x - 0.12, car.x + 0.12, top + 0.76, top + 0.85, z - 0.08, z + 0.08, "#fff6a8");
     }
+  }
+
+
+  // 侏羅紀的恐龍：迅猛龍（快）、暴龍（中）、三角龍（慢），跑動時腿會前後擺動、尾巴左右甩。
+  function drawDino(ctx, car, row, top) {
+    const z = row.z;
+    const d = car.direction;
+    const x = car.x;
+    const c = car.color;
+    const dark = shade(c, 0.68);
+    const light = shade(c, 1.22);
+    const belly = "#f0e0b2";
+    const ph = fxT * 0.012 * (0.7 + car.speed) + car.x * 2.2;
+    const lg = Math.sin(ph) * 0.1;
+    const bob = Math.abs(Math.sin(ph)) * 0.03;
+    const dd = (a, b, y0, y1, z0, z1, color, o) =>
+      drawBox(ctx, x + Math.min(a * d, b * d), x + Math.max(a * d, b * d), top + y0 + bob, top + y1 + bob, z + z0, z + z1, color, o);
+    const leg = (a0, a1, h, s, w, swing, off = 0.04) => {
+      const z0 = s < 0 ? -(off + w) : off;
+      const z1 = s < 0 ? -off : off + w;
+      const p0 = (a0 + swing) * d;
+      const p1 = (a1 + swing) * d;
+      drawBox(ctx, x + Math.min(p0, p1), x + Math.max(p0, p1), top, top + h, z + z0, z + z1, dark);
+    };
+    const tail = Math.sin(ph * 0.9) * 0.05;
+    if (car.kind === "raptor") {
+      for (const s of [-1, 1]) {
+        leg(-0.1, 0.03, 0.3, s, 0.07, lg * s, 0.06);
+        drawBox(ctx, x + Math.min((0.0 + lg * s) * d, (0.17 + lg * s) * d), x + Math.max((0.0 + lg * s) * d, (0.17 + lg * s) * d), top, top + 0.05, z + (s < 0 ? -0.15 : 0.05), z + (s < 0 ? -0.05 : 0.15), "#2d2a26");
+      }
+      dd(-0.3, 0.25, 0.28, 0.6, -0.17, 0.17, c, { top: light, side: dark });
+      dd(-0.26, 0.22, 0.28, 0.34, -0.175, -0.17, belly);
+      dd(-0.2, -0.12, 0.42, 0.56, -0.175, -0.17, dark);
+      dd(-0.02, 0.06, 0.42, 0.56, -0.175, -0.17, dark);
+      dd(-0.65, -0.3, 0.42, 0.54, -0.1 + tail, 0.1 + tail, c, { top: light, side: dark });
+      dd(-0.65, -0.5, 0.46, 0.51, -0.05 + tail * 2, 0.05 + tail * 2, dark);
+      dd(0.15, 0.3, 0.56, 0.86, -0.09, 0.09, c, { top: light, side: dark });
+      dd(0.22, 0.6, 0.74, 0.94, -0.11, 0.11, c, { top: light, side: dark });
+      dd(0.3, 0.6, 0.72, 0.77, -0.115, -0.11, belly);
+      dd(0.34, 0.4, 0.84, 0.9, -0.115, -0.11, "#ffe34a");
+      dd(0.2, 0.3, 0.94, 1.02, -0.04, 0.04, "#e8453c");
+      dd(0.15, 0.3, 0.4, 0.46, -0.2, -0.16, dark);
+      return;
+    }
+    if (car.kind === "trex") {
+      for (const s of [-1, 1]) {
+        leg(-0.25, 0.1, 0.55, s, 0.12, lg * s * 1.2, 0.1);
+        drawBox(ctx, x + Math.min((-0.2 + lg * s) * d, (0.3 + lg * s) * d), x + Math.max((-0.2 + lg * s) * d, (0.3 + lg * s) * d), top, top + 0.07, z + (s < 0 ? -0.3 : 0.08), z + (s < 0 ? -0.08 : 0.3), "#2d2a26");
+      }
+      dd(-0.5, 0.4, 0.5, 1.0, -0.28, 0.28, c, { top: light, side: dark });
+      dd(-0.45, 0.35, 0.5, 0.62, -0.285, -0.28, belly);
+      for (let i = 0; i < 5; i += 1) dd(-0.4 + i * 0.18, -0.32 + i * 0.18, 1.0, 1.08, -0.06, 0.06, dark);
+      dd(-1.05, -0.5, 0.62, 0.92, -0.16 + tail, 0.16 + tail, c, { top: light, side: dark });
+      dd(-1.05, -0.8, 0.7, 0.84, -0.09 + tail * 2, 0.09 + tail * 2, dark);
+      dd(0.3, 0.55, 0.9, 1.25, -0.18, 0.18, c, { top: light, side: dark });
+      dd(0.4, 1.02, 1.1, 1.5, -0.22, 0.22, c, { top: light, side: dark });
+      dd(0.55, 1.02, 1.02, 1.1, -0.2, 0.2, belly);
+      for (let i = 0; i < 4; i += 1) dd(0.64 + i * 0.1, 0.68 + i * 0.1, 1.08, 1.13, -0.215, -0.21, "#ffffff");
+      dd(0.55, 0.63, 1.36, 1.43, -0.225, -0.22, "#ffd34a");
+      dd(0.98, 1.03, 1.38, 1.42, -0.1, -0.06, "#2d2a26");
+      dd(0.3, 0.42, 0.68, 0.74, -0.32, -0.28, dark);
+      return;
+    }
+    // 三角龍
+    for (const s of [-1, 1]) {
+      leg(0.45, 0.72, 0.3, s, 0.1, lg * s * 0.7, 0.14);
+      leg(-0.72, -0.45, 0.3, s, 0.1, -lg * s * 0.7, 0.14);
+    }
+    dd(-0.8, 0.55, 0.28, 0.85, -0.3, 0.3, c, { top: light, side: dark });
+    dd(-0.75, 0.5, 0.28, 0.4, -0.305, -0.3, belly);
+    dd(-1.0, -0.8, 0.4, 0.6, -0.1 + tail, 0.1 + tail, c, { top: light, side: dark });
+    dd(0.45, 0.56, 0.55, 1.2, -0.42, 0.42, "#c4605a", { top: "#e08a7e", side: "#8e3f3c" });
+    dd(0.46, 0.55, 0.9, 1.0, -0.425, -0.42, "#f0d9a0");
+    dd(0.55, 1.0, 0.35, 0.8, -0.22, 0.22, c, { top: light, side: dark });
+    dd(0.95, 1.05, 0.4, 0.6, -0.1, 0.1, "#e8d9a8");
+    dd(0.78, 0.96, 0.78, 1.0, -0.18, -0.13, "#f3e8c8");
+    dd(0.78, 0.96, 0.78, 1.0, 0.13, 0.18, "#f3e8c8");
+    dd(0.96, 1.03, 0.58, 0.7, -0.03, 0.03, "#f3e8c8");
+    dd(0.7, 0.76, 0.66, 0.72, -0.225, -0.22, "#222");
   }
 
   // 新幹線：白色車廂配藍色飾帶，車頭是流線形。
@@ -1278,6 +1422,7 @@
     if (w.kind === "monkey") off = Math.abs(Math.sin(phase * 1.6)) * 0.14;
     if (w.kind === "ghost") off = 0.2 + Math.sin(t * 0.003 + w.phase) * 0.06;
     if (w.kind === "bat") off = 0.6 + Math.sin(t * 0.005 + w.phase) * 0.08;
+    if (w.kind === "ptero") off = 0.75 + Math.sin(t * 0.003 + w.phase) * 0.07;
     const bd = (a, b, y0, y1, z0, z1, color, o) =>
       drawBox(ctx, x + Math.min(a * d, b * d) * sc, x + Math.max(a * d, b * d) * sc, top + y0 * sc + off, top + y1 * sc + off, z + z0 * sc, z + z1 * sc, color, o);
     const lg = sw * 0.03;
@@ -1370,6 +1515,33 @@
       drawBox(ctx, x + 0.01, x + 0.04, top + off + 0.05, top + off + 0.08, z - 0.055, z - 0.05, "#ff4d4d");
       return;
     }
+    if (w.kind === "compy") {
+      // 小型的細顎龍：兩條細腿快步走。
+      const g = "#7fbf5a";
+      const gd = "#4f8f3a";
+      for (const s of [-1, 1]) {
+        bd(-0.1 + lg * s, 0.02 + lg * s, 0, 0.16, s < 0 ? -0.07 : 0.03, s < 0 ? -0.03 : 0.07, gd);
+      }
+      bd(-0.22, 0.14, 0.14, 0.3, -0.07, 0.07, g, { top: "#a4dc80", side: gd });
+      bd(-0.46, -0.22, 0.2, 0.27, -0.04, 0.04, g);
+      bd(0.08, 0.17, 0.28, 0.46, -0.04, 0.04, g);
+      bd(0.12, 0.32, 0.4, 0.5, -0.06, 0.06, g, { top: "#a4dc80", side: gd });
+      bd(0.2, 0.26, 0.44, 0.48, -0.065, -0.06, "#222");
+      bd(-0.18, 0.1, 0.2, 0.24, -0.075, -0.07, "#e8d86a");
+      return;
+    }
+    if (w.kind === "ptero") {
+      // 翼龍：在空中拍動翅膀慢慢飛過。
+      const f = Math.sin(t * 0.012 + w.phase) * 0.12;
+      const pc = "#a9703f";
+      bd(-0.14, 0.16, 0, 0.09, -0.06, 0.06, pc, { top: "#c98d57", side: "#7a4c28" });
+      bd(0.14, 0.5, 0.02, 0.1, -0.04, 0.04, pc, { top: "#c98d57" });
+      bd(-0.22, -0.02, 0.06, 0.16, -0.025, 0.025, "#d9473f");
+      bd(-0.12, 0.12, f, f + 0.03, -0.55, -0.06, "#c98d57", { top: "#e3a76e" });
+      bd(-0.12, 0.12, f, f + 0.03, 0.06, 0.55, "#c98d57", { top: "#e3a76e" });
+      bd(0.3, 0.34, 0.06, 0.1, -0.045, -0.04, "#222");
+      return;
+    }
     // 馴鹿
     const br = "#a56b3f";
     for (const s of [-1, 1]) {
@@ -1401,7 +1573,7 @@
     const sw = Math.sin(phase);
     const bob = Math.abs(sw) * 0.02;
     flat(ctx, x - 0.2, x + 0.22, top + 0.004, z - 0.1, z + 0.16, "rgba(24,32,34,.2)");
-    if (w.kind === "hippo" || w.kind === "croc" || w.kind === "monkey" || w.kind === "ghost" || w.kind === "bat" || w.kind === "reindeer") {
+    if (w.kind === "hippo" || w.kind === "croc" || w.kind === "monkey" || w.kind === "ghost" || w.kind === "bat" || w.kind === "reindeer" || w.kind === "compy" || w.kind === "ptero") {
       drawThemeWalker(ctx, w, x, z, top, t, phase, sw);
       return;
     }
@@ -1648,11 +1820,50 @@
     }
   }
 
+
+  // 固定的石頭：灰色岩塊，多數長著青苔；南北極與聖誕的石頭頂上蓋著白雪。
+  function drawRock(ctx, platform, row, top) {
+    const z = row.z;
+    const x0 = platform.x - platform.width / 2;
+    const x1 = platform.x + platform.width / 2;
+    const cx = platform.x;
+    const snowy = row.theme === "polar" || row.theme === "xmas";
+    flat(ctx, x0 + 0.06, x1 + 0.06, top + 0.004, z - 0.26, z + 0.38, "rgba(10,40,50,.3)");
+    drawBox(ctx, x0, x1, top - 0.04, top + 0.26, z - 0.3, z + 0.3, "#8d9498", { top: "#a8b0b4", side: "#656c70" });
+    drawBox(ctx, x0 + 0.18, x1 - 0.18, top + 0.26, top + 0.38, z - 0.2, z + 0.2, "#9ba2a6", { top: "#b6bec2", side: "#70777b" });
+    if (snowy) {
+      drawBox(ctx, x0 + 0.1, x1 - 0.1, top + 0.26, top + 0.32, z - 0.26, z + 0.26, "#ffffff", { top: "#ffffff", side: "#d6e6f0" });
+      drawBox(ctx, x0 + 0.24, x1 - 0.24, top + 0.38, top + 0.43, z - 0.16, z + 0.16, "#ffffff", { top: "#ffffff", side: "#d6e6f0" });
+    } else {
+      drawBox(ctx, x0 + 0.08, x0 + 0.5, top + 0.26, top + 0.3, z - 0.22, z + 0.1, "#5aa04f", { top: "#72bb64", side: "#3f7f3a" });
+      drawBox(ctx, cx + 0.1, x1 - 0.1, top + 0.38, top + 0.41, z - 0.12, z + 0.12, "#5aa04f", { top: "#72bb64" });
+    }
+    flat(ctx, x0 + 0.1, x0 + 0.5, top + 0.264, z - 0.3, z - 0.28, "rgba(40,50,56,.4)");
+  }
+
+  // 侏羅紀的化石石頭：土色岩塊上露出一小段恐龍肋骨與頭骨，呼應火山的化石。
+  function drawFossilStone(ctx, platform, row, top) {
+    const z = row.z;
+    const x0 = platform.x - platform.width / 2;
+    const x1 = platform.x + platform.width / 2;
+    const BONE = "#efe6d2";
+    flat(ctx, x0 + 0.06, x1 + 0.06, top + 0.004, z - 0.26, z + 0.38, "rgba(10,40,50,.3)");
+    drawBox(ctx, x0, x1, top - 0.04, top + 0.26, z - 0.3, z + 0.3, "#9a8260", { top: "#b79d76", side: "#6f5c42" });
+    drawBox(ctx, x0 + 0.12, x1 - 0.12, top + 0.26, top + 0.3, z - 0.22, z + 0.22, "#a68c68", { top: "#c2a77f" });
+    for (let i = 0; i < 4; i += 1) {
+      const rx = x0 + 0.28 + i * 0.2;
+      drawBox(ctx, rx, rx + 0.06, top + 0.3, top + 0.46 - Math.abs(i - 1.5) * 0.05, z - 0.14, z - 0.09, BONE, { top: "#fff8e6" });
+    }
+    drawBox(ctx, x0 + 0.2, x1 - 0.5, top + 0.3, top + 0.35, z - 0.04, z + 0.04, BONE);
+    drawBox(ctx, x1 - 0.5, x1 - 0.16, top + 0.3, top + 0.44, z - 0.12, z + 0.12, BONE, { top: "#fff8e6" });
+    drawBox(ctx, x1 - 0.36, x1 - 0.3, top + 0.37, top + 0.42, z - 0.125, z - 0.12, "#3a3033");
+  }
+
   function drawLog(ctx, platform, row, top) {
     const z = row.z;
     const x0 = platform.x - platform.width / 2;
     const x1 = platform.x + platform.width / 2;
-    const themed = { trunk: drawTrunk, lily: drawLily, obsidian: drawObsidian, coffin: drawCoffin, pumpkin: drawPumpkinFloat, sleigh: drawSleigh };
+    const themed = { trunk: drawTrunk, lily: drawLily, obsidian: drawObsidian, coffin: drawCoffin, pumpkin: drawPumpkinFloat, sleigh: drawSleigh, rock: drawRock, fossil: drawFossilStone };
     if (themed[platform.kind]) {
       themed[platform.kind](ctx, platform, row, top);
       return;
@@ -1819,6 +2030,74 @@
           flat(ctx, x - 0.5 * k, x + 0.5 * k, top + 0.01, z - 0.32 * k, z + 0.32 * k, "#ff6a2a");
           flat(ctx, x - 0.3 * k, x + 0.3 * k, top + 0.012, z - 0.18 * k, z + 0.18 * k, "#ffb347");
           bx(-0.55, 0.55, 0, 0.08, -0.38, -0.32, "#4a3f42");
+        }
+      ];
+      list[Math.min(list.length - 1, Math.floor(r * list.length))]();
+    } else if (row.theme === "jurassic") {
+      const BONE = "#efe6d2";
+      const FERN = "#3f9a45";
+      const sway = Math.sin(fxT * 0.002 + r * 9) * 0.06;
+      const list = [
+        () => { // 巨大的樹蕨
+          bx(-0.12, 0.12, 0, 1.5, -0.12, 0.12, "#6b4a2e", { top: "#85603c", side: "#4a3220" });
+          bx(-0.9, 0.9, 1.5, 1.58, -0.12, 0.12, FERN, { top: "#5cc062" });
+          bx(-0.12, 0.12, 1.5, 1.58, -0.9, 0.9, FERN, { top: "#5cc062" });
+          bx(0.8 + sway, 1.2 + sway, 1.28, 1.5, -0.1, 0.1, "#34853d");
+          bx(-1.2 - sway, -0.8 - sway, 1.28, 1.5, -0.1, 0.1, "#34853d");
+          bx(-0.1, 0.1, 1.28, 1.5, -1.2 - sway, -0.8 - sway, "#34853d");
+          bx(-0.1, 0.1, 1.5, 1.7, -0.1, 0.1, "#5cc062");
+        },
+        () => { // 蘇鐵（像棕櫚的古老植物）
+          bx(-0.2, 0.2, 0, 0.8, -0.2, 0.2, "#7a5a3a", { top: "#946f48", side: "#573f28" });
+          bx(-0.21, 0.21, 0.2, 0.26, -0.21, 0.21, "#5e4429");
+          bx(-0.21, 0.21, 0.45, 0.51, -0.21, 0.21, "#5e4429");
+          bx(-0.75, 0.75, 0.8, 0.9, -0.1, 0.1, "#3f9a45", { top: "#5cc062" });
+          bx(-0.1, 0.1, 0.8, 0.9, -0.75, 0.75, "#3f9a45", { top: "#5cc062" });
+          bx(-0.5, 0.5, 0.9, 1.05, -0.5, 0.5, "#4aa650", { top: "#68c872" });
+        },
+        () => { // 蕨叢
+          bx(-0.5, 0.5, 0, 0.25, -0.35, 0.35, "#3f9a45", { top: "#5cc062", side: "#2c7a38" });
+          for (let i = 0; i < 5; i += 1) {
+            const fx = -0.4 + i * 0.2;
+            bx(fx - 0.03, fx + 0.03, 0.25, 0.55 + (i % 2) * 0.15, -0.03 + sway * (i - 2) * 0.3, 0.03, "#4fb35c");
+          }
+        },
+        () => { // 恐龍化石（呼應火山）
+          bx(-0.85, 0.85, 0, 0.1, -0.3, 0.3, "#8a7556", { top: "#a38c68" });
+          bx(-0.7, 0.5, 0.1, 0.18, -0.04, 0.04, BONE);
+          for (let i = 0; i < 6; i += 1) {
+            const rx = -0.55 + i * 0.2;
+            bx(rx, rx + 0.05, 0.1, 0.5 - Math.abs(i - 2.5) * 0.06, -0.13, -0.09, BONE);
+          }
+          bx(0.5, 0.98, 0.1, 0.34, -0.14, 0.14, BONE, { top: "#fff8e6" });
+          bx(0.72, 0.8, 0.22, 0.3, -0.145, -0.14, "#3a3033");
+          bx(-1.2, -0.7, 0.1, 0.16, -0.03, 0.03, BONE);
+        },
+        () => { // 遠方冒煙的小火山
+          bx(-0.8, 0.8, 0, 0.45, -0.8, 0.8, "#5a4a44", { top: "#6a5a54", side: "#3a2e2a" });
+          bx(-0.55, 0.55, 0.45, 0.9, -0.55, 0.55, "#65544d", { top: "#776660", side: "#40332f" });
+          bx(-0.28, 0.28, 0.9, 0.96, -0.28, 0.28, "#ff6a2a", { top: "#ffb347", side: "#d9501a" });
+          for (let n = 0; n < 3; n += 1) {
+            const p = (fxT * 0.0004 + n * 0.33 + r) % 1;
+            const sm = 0.16 + p * 0.3;
+            bx(-sm + (n - 1) * 0.1, sm + (n - 1) * 0.1, 1.1 + p * 1.2, 1.1 + p * 1.2 + sm * 1.2, -sm, sm, "#8d8480", { top: "#aaa29e", side: "#6e6662" });
+          }
+        },
+        () => { // 恐龍蛋巢
+          bx(-0.5, 0.5, 0, 0.12, -0.34, 0.34, "#8a6a3a", { top: "#a8854c", side: "#5e4726" });
+          const egg = (ex, ez, h) => {
+            bx(ex - 0.13, ex + 0.13, 0.1, 0.1 + h, ez - 0.13, ez + 0.13, "#f3ecd2", { top: "#ffffff", side: "#cfc6a4" });
+            bx(ex - 0.04, ex + 0.04, 0.1 + h * 0.5, 0.1 + h * 0.5 + 0.05, ez - 0.135, ez - 0.13, "#8fb06a");
+          };
+          egg(-0.25, 0, 0.3);
+          egg(0.15, -0.08, 0.34);
+          egg(0.05, 0.14, 0.28);
+        },
+        () => { // 菊石化石
+          bx(-0.45, 0.45, 0, 0.14, -0.32, 0.32, "#8f8570", { top: "#aaa088", side: "#665e4e" });
+          bx(-0.3, 0.3, 0.14, 0.22, -0.2, 0.2, "#a79c82", { top: "#c2b79c" });
+          bx(-0.18, 0.18, 0.22, 0.26, -0.1, 0.1, "#8f8570");
+          bx(-0.06, 0.06, 0.26, 0.29, -0.03, 0.03, "#efe6d2");
         }
       ];
       list[Math.min(list.length - 1, Math.floor(r * list.length))]();
@@ -2682,6 +2961,7 @@
     const japan = row.theme === "japan";
     const jungle = row.theme === "jungle";
     const volcano = row.theme === "volcano";
+    const jurassic = row.theme === "jurassic";
     const halloween = row.theme === "halloween";
     const xmas = row.theme === "xmas";
     for (let i = 0; i < 8; i += 1) {
@@ -2721,6 +3001,30 @@
           drawBox(ctx, x, x + 0.07, top, top + 0.16, dz, dz + 0.07, "#2a2433", { top: "#6d5f90" });
         } else { // 小裂縫
           flat(ctx, x, x + 0.4, top + 0.005, dz, dz + 0.04, "rgba(255,110,40,.7)");
+        }
+      } else if (jurassic) {
+        if (pick < 0.28) { // 蕨葉
+          drawBox(ctx, x, x + 0.04, top, top + 0.22, dz, dz + 0.04, "#3f8f3f");
+          drawBox(ctx, x + 0.06, x + 0.1, top, top + 0.3, dz + 0.02, dz + 0.06, "#4fa04a");
+          drawBox(ctx, x + 0.12, x + 0.16, top, top + 0.2, dz, dz + 0.04, "#3f8f3f");
+          drawBox(ctx, x - 0.04, x + 0.2, top + 0.2, top + 0.23, dz - 0.01, dz + 0.05, "#5cc062");
+        } else if (pick < 0.46) { // 化石碎骨（呼應火山）
+          drawBox(ctx, x, x + 0.3, top, top + 0.04, dz, dz + 0.05, "#efe6d2");
+          drawBox(ctx, x - 0.04, x + 0.02, top, top + 0.06, dz - 0.02, dz + 0.07, "#efe6d2");
+          drawBox(ctx, x + 0.28, x + 0.34, top, top + 0.06, dz - 0.02, dz + 0.07, "#efe6d2");
+        } else if (pick < 0.62) { // 恐龍腳印
+          for (let n = 0; n < 3; n += 1) {
+            flat(ctx, x + n * 0.05, x + n * 0.05 + 0.04, top + 0.005, dz + n * 0.05, dz + n * 0.05 + 0.1, "rgba(50,70,30,.5)");
+          }
+          flat(ctx, x + 0.02, x + 0.12, top + 0.005, dz + 0.1, dz + 0.17, "rgba(50,70,30,.5)");
+        } else if (pick < 0.78) { // 小石子
+          drawBox(ctx, x, x + 0.14, top, top + 0.08, dz, dz + 0.1, "#8d9498", { top: "#a8b0b4" });
+        } else if (pick < 0.9) { // 木賊
+          for (let n = 0; n < 3; n += 1) {
+            drawBox(ctx, x + n * 0.05, x + n * 0.05 + 0.025, top, top + 0.22 + n * 0.04, dz, dz + 0.025, "#6fae5a");
+          }
+        } else { // 落葉
+          flat(ctx, x, x + 0.16, top + 0.005, dz, dz + 0.1, "rgba(110,160,60,.7)");
         }
       } else if (halloween) {
         if (pick < 0.28) { // 小墓碑
@@ -2920,6 +3224,17 @@
         const dz = z0 + 0.12 + rnd(7, i + 2) * 0.7;
         flat(ctx, gx, gx + 0.6 + rnd(3, i) * 0.8, top + 0.004, dz, dz + 0.18, "rgba(120,84,48,.28)");
       }
+    } else if (th === "jurassic") {
+      for (let i = 0; i < 10; i += 1) {
+        const gx = L + rnd(31, i) * (R - L);
+        const dz = z0 + 0.08 + rnd(17, i) * 0.78;
+        flat(ctx, gx, gx + 0.07, top + 0.004, dz, dz + 0.16, "rgba(25,90,40,.34)");
+      }
+      for (let i = 0; i < 3; i += 1) {
+        const gx = L + rnd(19, i + 5) * (R - L);
+        const dz = z0 + 0.12 + rnd(7, i + 2) * 0.7;
+        flat(ctx, gx, gx + 0.6 + rnd(3, i) * 0.9, top + 0.004, dz, dz + 0.18, "rgba(130,92,50,.3)");
+      }
     } else if (th === "volcano") {
       for (let i = 0; i < 5; i += 1) {
         const gx = L + rnd(29, i) * (R - L);
@@ -3063,6 +3378,16 @@
           const dx = L + randomForRow(z * 23 + i * 3.3 + 7) * (R - L);
           const dz = z0 + 0.06 + randomForRow(z * 11 + i * 5.1 + 3) * 0.6;
           flat(ctx, dx, dx + 0.5 + randomForRow(z + i) * 0.8, top + 0.005, dz, dz + 0.12 + randomForRow(z * 3 + i) * 0.14, drift);
+        }
+      }
+      if (row.theme === "jurassic") {
+        // 土路上留下大大小小的恐龍腳印。
+        for (let i = 0; i < 5; i += 1) {
+          const fx = L + randomForRow(z * 17 + i * 4.1 + 5) * (R - L);
+          const fz = z0 + 0.14 + randomForRow(z * 9 + i * 2.3 + 1) * 0.55;
+          flat(ctx, fx, fx + 0.12, top + 0.005, fz, fz + 0.14, "rgba(70,48,28,.32)");
+          flat(ctx, fx - 0.05, fx - 0.01, top + 0.005, fz + 0.1, fz + 0.2, "rgba(70,48,28,.32)");
+          flat(ctx, fx + 0.13, fx + 0.17, top + 0.005, fz + 0.1, fz + 0.2, "rgba(70,48,28,.32)");
         }
       }
       if (row.theme === "city") {
