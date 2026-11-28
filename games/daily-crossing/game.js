@@ -146,6 +146,8 @@
     vis: { x: 0, y: 0.2, z: 0 },
     camX: 0,
     cameraZ: 0,
+    scroll: 0,
+    endReason: "",
     themeSeed: 0,
     width: 0,
     height: 0,
@@ -539,7 +541,9 @@
     saveSessionScore();
     $("result-score").textContent = String(state.sessionScore);
     $("result-title").textContent = "這趟冒險結束了！";
-    $("result-subtitle").textContent = "前方車流太快了！再試一次，看看能不能走得更遠！";
+    $("result-subtitle").textContent = game.endReason === "slow"
+      ? "畫面追上小雞了！記得持續往前跳，再試一次吧！"
+      : "前方車流太快了！再試一次，看看能不能走得更遠！";
     showView("result");
     sound.pause();
   }
@@ -677,6 +681,21 @@
     return RANDOM_THEME_IDS[Math.floor(randomForRow(region + 731 + game.themeSeed) * RANDOM_THEME_IDS.length)];
   }
 
+  // 車種依速度分三種：慢速貨車、一般轎車、快速跑車，速度差距明顯。
+  function makeCar(z, key, direction, x) {
+    const roll = randomForRow(z + key + 40);
+    const r2 = randomForRow(z + key + 41);
+    const colors = ["#f07861", "#f5c45d", "#73b7d1", "#9c8bd0", "#e98b59", "#7ab77b", "#8dadd8"];
+    const color = colors[Math.floor(randomForRow(z + key + 42) * colors.length)];
+    if (roll < 0.3) {
+      return { x, direction, speed: 0.55 + r2 * 0.3, color, kind: "truck", len: 2.1 };
+    }
+    if (roll < 0.75) {
+      return { x, direction, speed: 1.0 + r2 * 0.6, color, kind: "car", len: 1.46 };
+    }
+    return { x, direction, speed: 2.0 + r2 * 0.8, color: r2 > 0.5 ? "#e24b4b" : "#3f7fd9", kind: "sport", len: 1.3 };
+  }
+
   function createGameRow(z) {
     if (game.rows.has(z)) {
       return game.rows.get(z);
@@ -698,20 +717,9 @@
 
     if (type === "road") {
       const direction = randomForRow(z + 3) > 0.5 ? 1 : -1;
-      row.cars.push({
-        x: direction > 0 ? -9 : 9,
-        direction,
-        speed: (0.72 + randomForRow(z + 7) * 0.58) * 1.2,
-        color: ["#f07861", "#f5c45d", "#73b7d1", "#9c8bd0"][Math.floor(randomForRow(z + 11) * 4)]
-      });
+      row.cars.push(makeCar(z, 7, direction, direction > 0 ? -9 : 9));
       if (randomForRow(z + 15) > 0.48) {
-        const secondDirection = -direction;
-        row.cars.push({
-          x: secondDirection > 0 ? -9.4 : 9.4,
-          direction: secondDirection,
-          speed: (0.62 + randomForRow(z + 23) * 0.5) * 1.2,
-          color: ["#e98b59", "#7ab77b", "#8dadd8"][Math.floor(randomForRow(z + 29) * 3)]
-        });
+        row.cars.push(makeCar(z, 23, -direction, -direction > 0 ? -9.4 : 9.4));
       }
     }
 
@@ -757,6 +765,8 @@
     game.vis = { x: 0, y: ROW_TOP.grass, z: 0 };
     game.camX = 0;
     game.cameraZ = 0;
+    game.scroll = -1;
+    game.endReason = "";
     game.themeSeed = Math.floor(Math.random() * 100000);
     game.lastFrame = 0;
     game.lastMove = 0;
@@ -892,19 +902,31 @@
 
   function drawCar(ctx, car, row, top) {
     const z = row.z;
-    const x0 = car.x - 0.73;
-    const x1 = car.x + 0.73;
+    const half = car.len / 2;
+    const x0 = car.x - half;
+    const x1 = car.x + half;
     flat(ctx, x0 + 0.1, x1 + 0.1, top + 0.004, z - 0.28, z + 0.36, "rgba(24,32,34,.24)");
     drawBox(ctx, x0 + 0.14, x0 + 0.42, top, top + 0.2, z - 0.31, z + 0.31, "#2d383d");
     drawBox(ctx, x1 - 0.42, x1 - 0.14, top, top + 0.2, z - 0.31, z + 0.31, "#2d383d");
-    drawBox(ctx, x0, x1, top + 0.1, top + 0.46, z - 0.3, z + 0.3, car.color);
-    drawBox(ctx, car.x - 0.4, car.x + 0.4, top + 0.46, top + 0.76, z - 0.22, z + 0.22, "#f1f4ee", {
+    if (car.kind === "truck") {
+      // 貨車：車頭在行進方向，後面是高大的貨箱。
+      const cabW = 0.62;
+      const cabX0 = car.direction > 0 ? x1 - cabW : x0;
+      const cabX1 = car.direction > 0 ? x1 : x0 + cabW;
+      const boxX0 = car.direction > 0 ? x0 : x0 + cabW;
+      const boxX1 = car.direction > 0 ? x1 - cabW : x1;
+      drawBox(ctx, boxX0, boxX1, top + 0.1, top + 0.9, z - 0.32, z + 0.32, "#f2f0e8", { side: "#c9c6bb" });
+      drawBox(ctx, cabX0, cabX1, top + 0.1, top + 0.62, z - 0.3, z + 0.3, car.color);
+      drawBox(ctx, cabX0 + 0.04, cabX1 - 0.04, top + 0.62, top + 0.72, z - 0.26, z + 0.26, "#bfe3f0", { top: "#dff3fa" });
+      return;
+    }
+    const low = car.kind === "sport";
+    drawBox(ctx, x0, x1, top + 0.1, top + (low ? 0.38 : 0.46), z - 0.3, z + 0.3, car.color);
+    drawBox(ctx, car.x - car.len * 0.27, car.x + car.len * 0.27, top + (low ? 0.38 : 0.46), top + (low ? 0.6 : 0.76), z - 0.22, z + 0.22, "#f1f4ee", {
       front: "#bfe3f0",
-      top: "#ffffff",
+      top: low ? car.color : "#ffffff",
       side: "#c9d3d0"
     });
-    const lead = car.direction > 0 ? x1 : x0;
-    flat(ctx, lead - 0.02, lead + 0.02, top + 0.47, z - 0.22, z - 0.1, "rgba(255,240,160,.0)");
   }
 
   function drawLog(ctx, platform, row, top) {
@@ -916,28 +938,96 @@
     flat(ctx, x0 + 0.12, x1 - 0.12, top + 0.284, z - 0.1, z - 0.04, "rgba(255,225,172,.38)");
   }
 
-  function drawTree(ctx, x, z, top) {
-    flat(ctx, x - 0.3, x + 0.62, top + 0.004, z - 0.3, z + 0.5, "rgba(24,50,28,.18)");
-    drawBox(ctx, x - 0.12, x + 0.12, top, top + 0.55, z - 0.12, z + 0.12, "#8a5d3b");
-    drawBox(ctx, x - 0.4, x + 0.4, top + 0.42, top + 0.9, z - 0.4, z + 0.4, "#4f9d52");
-    drawBox(ctx, x - 0.27, x + 0.27, top + 0.9, top + 1.3, z - 0.27, z + 0.27, "#5fb061");
-  }
+  // 裝飾物件：依亂數挑選款式與大小，讓每一排的風景都不太一樣。
+  function drawDecor(ctx, row, item, top) {
+    const x = item.x;
+    const z = row.z;
+    const k = item.s;
+    const r = item.r;
+    const bx = (dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
+      drawBox(ctx, x + dx0 * k, x + dx1 * k, top + dy0 * k, top + dy1 * k, z + dz0 * k, z + dz1 * k, color, o);
+    flat(ctx, x - 0.3 * k, x + 0.6 * k, top + 0.004, z - 0.25 * k, z + 0.45 * k, "rgba(24,40,28,.17)");
 
-  function drawCactus(ctx, x, z, top) {
-    flat(ctx, x - 0.2, x + 0.5, top + 0.004, z - 0.2, z + 0.34, "rgba(90,60,20,.2)");
-    drawBox(ctx, x - 0.14, x + 0.14, top, top + 0.85, z - 0.14, z + 0.14, "#5f9e5a");
-    drawBox(ctx, x - 0.38, x - 0.14, top + 0.35, top + 0.47, z - 0.07, z + 0.07, "#6aab63");
-    drawBox(ctx, x - 0.38, x - 0.26, top + 0.47, top + 0.7, z - 0.07, z + 0.07, "#6aab63");
-    drawBox(ctx, x + 0.14, x + 0.36, top + 0.5, top + 0.62, z - 0.07, z + 0.07, "#6aab63");
-    drawBox(ctx, x + 0.26, x + 0.36, top + 0.62, top + 0.8, z - 0.07, z + 0.07, "#6aab63");
-  }
-
-  function drawPalm(ctx, x, z, top) {
-    flat(ctx, x - 0.3, x + 0.6, top + 0.004, z - 0.2, z + 0.4, "rgba(90,60,20,.18)");
-    drawBox(ctx, x - 0.1, x + 0.1, top, top + 1.0, z - 0.1, z + 0.1, "#b98a55");
-    drawBox(ctx, x - 0.58, x + 0.58, top + 1.0, top + 1.12, z - 0.12, z + 0.12, "#4caf6a");
-    drawBox(ctx, x - 0.12, x + 0.12, top + 1.0, top + 1.12, z - 0.58, z + 0.58, "#4caf6a");
-    drawBox(ctx, x - 0.14, x + 0.14, top + 1.12, top + 1.3, z - 0.14, z + 0.14, "#3f9b5a");
+    if (row.type === "grass") {
+      if (r < 0.2) { // 橡樹
+        bx(-0.12, 0.12, 0, 0.55, -0.12, 0.12, "#8a5d3b");
+        bx(-0.4, 0.4, 0.42, 0.9, -0.4, 0.4, "#4f9d52");
+        bx(-0.27, 0.27, 0.9, 1.3, -0.27, 0.27, "#5fb061");
+      } else if (r < 0.36) { // 松樹
+        bx(-0.1, 0.1, 0, 0.4, -0.1, 0.1, "#7a5232");
+        bx(-0.44, 0.44, 0.3, 0.7, -0.44, 0.44, "#2f7d4a");
+        bx(-0.32, 0.32, 0.7, 1.1, -0.32, 0.32, "#378c52");
+        bx(-0.2, 0.2, 1.1, 1.5, -0.2, 0.2, "#409a5a");
+        bx(-0.08, 0.08, 1.5, 1.7, -0.08, 0.08, "#4aa863");
+      } else if (r < 0.5) { // 高大樹
+        bx(-0.12, 0.12, 0, 1.0, -0.12, 0.12, "#8a5d3b");
+        bx(-0.5, 0.5, 0.95, 1.45, -0.5, 0.5, "#6bb85a");
+        bx(-0.3, 0.3, 1.45, 1.8, -0.3, 0.3, "#7ac764");
+      } else if (r < 0.62) { // 秋天的樹
+        bx(-0.12, 0.12, 0, 0.5, -0.12, 0.12, "#7e5636");
+        bx(-0.42, 0.42, 0.4, 0.88, -0.42, 0.42, "#e8913a");
+        bx(-0.28, 0.28, 0.88, 1.25, -0.28, 0.28, "#f2b84b");
+      } else if (r < 0.72) { // 櫻花樹
+        bx(-0.1, 0.1, 0, 0.5, -0.1, 0.1, "#8b5a46");
+        bx(-0.46, 0.46, 0.45, 0.85, -0.46, 0.46, "#f4a6bf");
+        bx(-0.3, 0.3, 0.85, 1.2, -0.3, 0.3, "#f8c4d6");
+      } else if (r < 0.84) { // 灌木與小花
+        bx(-0.36, 0.36, 0, 0.3, -0.3, 0.3, "#4f9d52");
+        bx(-0.22, 0.22, 0.3, 0.46, -0.2, 0.2, "#63b266");
+        bx(0.1, 0.2, 0.46, 0.54, -0.05, 0.05, "#ff8fa3");
+      } else if (r < 0.93) { // 石頭
+        bx(-0.34, 0.34, 0, 0.3, -0.28, 0.28, "#9aa3a6");
+        bx(-0.2, 0.18, 0.3, 0.46, -0.14, 0.14, "#b4bcbe");
+      } else { // 花叢
+        bx(-0.3, 0.3, 0, 0.14, -0.25, 0.25, "#6fb86b");
+        bx(-0.2, -0.1, 0.14, 0.3, -0.1, 0, "#ffd54a");
+        bx(0.05, 0.15, 0.14, 0.34, 0.05, 0.15, "#ff7fa0");
+        bx(0.2, 0.28, 0.14, 0.26, -0.12, -0.04, "#ffffff");
+      }
+    } else if (row.theme === "ocean") {
+      if (r < 0.3) { // 高棕櫚
+        bx(-0.1, 0.1, 0, 1.0, -0.1, 0.1, "#b98a55");
+        bx(-0.58, 0.58, 1.0, 1.12, -0.12, 0.12, "#4caf6a");
+        bx(-0.12, 0.12, 1.0, 1.12, -0.58, 0.58, "#4caf6a");
+        bx(-0.14, 0.14, 1.12, 1.3, -0.14, 0.14, "#3f9b5a");
+      } else if (r < 0.5) { // 矮棕櫚
+        bx(-0.09, 0.09, 0, 0.6, -0.09, 0.09, "#c49a62");
+        bx(-0.45, 0.45, 0.6, 0.7, -0.1, 0.1, "#4caf6a");
+        bx(-0.1, 0.1, 0.6, 0.7, -0.45, 0.45, "#4caf6a");
+      } else if (r < 0.68) { // 海灘傘
+        bx(-0.04, 0.04, 0, 0.9, -0.04, 0.04, "#e8e0d0");
+        bx(-0.5, 0.5, 0.9, 1.0, -0.5, 0.5, "#ff7a7a");
+        bx(-0.3, 0.3, 1.0, 1.08, -0.3, 0.3, "#ffffff");
+      } else if (r < 0.84) { // 礁石
+        bx(-0.38, 0.38, 0, 0.34, -0.3, 0.3, "#8d98a0");
+        bx(-0.22, 0.2, 0.34, 0.52, -0.15, 0.15, "#a8b3ba");
+      } else { // 漂流木與貝殼
+        bx(-0.5, 0.5, 0, 0.1, -0.08, 0.08, "#a67b4f");
+        bx(0.2, 0.4, 0, 0.12, 0.15, 0.35, "#f2a7b5");
+      }
+    } else {
+      if (r < 0.3) { // 高仙人掌
+        bx(-0.14, 0.14, 0, 0.85, -0.14, 0.14, "#5f9e5a");
+        bx(-0.38, -0.14, 0.35, 0.47, -0.07, 0.07, "#6aab63");
+        bx(-0.38, -0.26, 0.47, 0.7, -0.07, 0.07, "#6aab63");
+        bx(0.14, 0.36, 0.5, 0.62, -0.07, 0.07, "#6aab63");
+        bx(0.26, 0.36, 0.62, 0.8, -0.07, 0.07, "#6aab63");
+      } else if (r < 0.5) { // 圓球仙人掌
+        bx(-0.25, 0.25, 0, 0.38, -0.25, 0.25, "#6aab63");
+        bx(-0.06, 0.06, 0.38, 0.46, -0.06, 0.06, "#ff7fa0");
+      } else if (r < 0.65) { // 小仙人掌叢
+        bx(-0.3, -0.12, 0, 0.5, -0.1, 0.1, "#5f9e5a");
+        bx(0.02, 0.22, 0, 0.7, -0.12, 0.08, "#6aab63");
+        bx(-0.06, 0.06, 0, 0.3, 0.12, 0.26, "#5f9e5a");
+      } else if (r < 0.82) { // 沙漠岩石
+        bx(-0.42, 0.42, 0, 0.4, -0.3, 0.3, "#b98a5b");
+        bx(-0.28, 0.26, 0.4, 0.7, -0.2, 0.2, "#c99b6a");
+      } else { // 枯木叢
+        bx(-0.05, 0.05, 0, 0.6, -0.05, 0.05, "#8a6a45");
+        bx(-0.3, 0.0, 0.35, 0.42, -0.04, 0.04, "#8a6a45");
+        bx(0.0, 0.28, 0.45, 0.52, -0.04, 0.04, "#8a6a45");
+      }
+    }
   }
 
   function drawRow(ctx, row, t) {
@@ -1021,25 +1111,21 @@
 
     // 場景裝飾只放在可玩範圍之外，不影響路線判斷。
     const decor = [];
-    const chance = row.type === "sand" && row.theme !== "ocean" ? 0.5 : 0.4;
+    const chance = row.type === "sand" && row.theme !== "ocean" ? 0.5 : 0.35;
     for (let side = -1; side <= 1; side += 2) {
       for (let i = 0; i < 4; i += 1) {
         if (randomForRow(z * 13.7 + i * 3.1 + side * 5.3 + 101) < chance) {
           continue;
         }
-        decor.push(side * (4.9 + i * 2 + randomForRow(z * 7.3 + i + side * 9.1) * 0.6));
+        decor.push({
+          x: side * (4.9 + i * 2 + randomForRow(z * 7.3 + i + side * 9.1) * 0.6),
+          r: randomForRow(z * 3.9 + i * 7.7 + side * 2.3 + 55),
+          s: 0.85 + randomForRow(z * 2.1 + i * 5.3 + side * 4.1 + 17) * 0.45
+        });
       }
     }
-    decor.sort((a, b) => Math.abs(b - view.camX) - Math.abs(a - view.camX));
-    decor.forEach(x => {
-      if (row.type === "grass") {
-        drawTree(ctx, x, z, top);
-      } else if (row.theme === "ocean") {
-        drawPalm(ctx, x, z, top);
-      } else {
-        drawCactus(ctx, x, z, top);
-      }
-    });
+    decor.sort((a, b) => Math.abs(b.x - view.camX) - Math.abs(a.x - view.camX));
+    decor.forEach(item => drawDecor(ctx, row, item, top));
     if (row.type === "sand" && row.theme === "ocean" && z > 0 && randomForRow(z * 5.9 + 3) > 0.7) {
       const sx = (randomForRow(z * 3.3 + 8) - 0.5) * 7;
       drawBox(ctx, sx - 0.12, sx + 0.12, top, top + 0.12, z - 0.1, z + 0.1, "#f2a7b5");
@@ -1079,32 +1165,22 @@
     }
 
     const y0 = base + 0.08;
-    const zf = vz - 0.27;
-    // 腳
+    // 小雞面向前方（遠離鏡頭），所以畫面中看到的是牠的背面。
     drawBox(ctx, vx - 0.17, vx - 0.07, base, y0 + 0.02, vz - 0.08, vz + 0.04, "#e99a44");
     drawBox(ctx, vx + 0.07, vx + 0.17, base, y0 + 0.02, vz - 0.08, vz + 0.04, "#e99a44");
-    // 身體
+    // 嘴在前方，只會從身體上方探出一點點
+    drawBox(ctx, vx - 0.08, vx + 0.08, y0 + 0.3, y0 + 0.4, vz + 0.27, vz + 0.37, "#f39a43");
     drawBox(ctx, vx - 0.3, vx + 0.3, y0, y0 + 0.6, vz - 0.27, vz + 0.27, "#ffda74", {
       top: "#ffe9a6",
       side: "#e3b858"
     });
-    // 翅膀
     drawBox(ctx, vx - 0.37, vx - 0.3, y0 + 0.14, y0 + 0.42, vz - 0.12, vz + 0.12, "#ffe7a3", { side: "#d9ad55" });
     drawBox(ctx, vx + 0.3, vx + 0.37, y0 + 0.14, y0 + 0.42, vz - 0.12, vz + 0.12, "#ffe7a3", { side: "#d9ad55" });
-    // 頭上的奶油帽與紅色雞冠
+    // 尾巴
+    drawBox(ctx, vx - 0.1, vx + 0.1, y0 + 0.26, y0 + 0.52, vz - 0.37, vz - 0.27, "#f0c35a", { top: "#ffe08a" });
     drawBox(ctx, vx - 0.21, vx + 0.21, y0 + 0.6, y0 + 0.74, vz - 0.17, vz + 0.17, "#fff0c1", { side: "#e0c98f" });
     drawBox(ctx, vx - 0.1, vx - 0.01, y0 + 0.74, y0 + 0.86, vz - 0.05, vz + 0.05, "#ee795e");
     drawBox(ctx, vx + 0.02, vx + 0.11, y0 + 0.74, y0 + 0.82, vz - 0.05, vz + 0.05, "#ee795e");
-    // 眼睛與嘴
-    [-0.13, 0.13].forEach(ex => {
-      poly(ctx, [
-        project(vx + ex - 0.04, y0 + 0.5, zf - 0.002),
-        project(vx + ex + 0.04, y0 + 0.5, zf - 0.002),
-        project(vx + ex + 0.04, y0 + 0.4, zf - 0.002),
-        project(vx + ex - 0.04, y0 + 0.4, zf - 0.002)
-      ], "#343b32");
-    });
-    drawBox(ctx, vx - 0.08, vx + 0.08, y0 + 0.26, y0 + 0.36, zf - 0.1, zf, "#f39a43");
   }
 
   function drawGameScene(timestamp) {
@@ -1154,6 +1230,15 @@
       drawPlayer(ctx, timestamp);
     }
 
+    const danger = Math.max(0, Math.min(1, (game.scroll - game.player.z - 0.5) / 0.9));
+    if (danger > 0) {
+      const warn = ctx.createLinearGradient(0, height * 0.72, 0, height);
+      warn.addColorStop(0, "rgba(230,60,60,0)");
+      warn.addColorStop(1, `rgba(230,60,60,${0.45 * danger})`);
+      ctx.fillStyle = warn;
+      ctx.fillRect(0, height * 0.72, width, height * 0.28);
+    }
+
     // 遠方霧氣：讓遠處的路面自然淡入天空，加強景深。
     const yFar = project(view.camX, 0, view.camZ + FAR_ROWS + 0.5).y;
     const fogStart = Math.max(yFar, 0);
@@ -1189,13 +1274,16 @@
           if (platform.x < -LOG_WRAP - platform.width) platform.x = LOG_WRAP;
         }
       }
-      game.cameraZ += (game.player.z - game.cameraZ) * Math.min(1, delta * 9);
+      // 畫面會自動慢慢往前，越走越快；角色被追到畫面底部就結束。
+      game.scroll += (0.28 + Math.min(0.5, game.player.z * 0.01)) * delta;
+      game.scroll = Math.max(game.scroll, game.player.z - 1);
+      game.cameraZ += (Math.max(game.player.z, game.scroll) - game.cameraZ) * Math.min(1, delta * 9);
       game.camX += (game.player.x * 0.5 - game.camX) * Math.min(1, delta * 6);
       game.vis.x += (game.player.x - game.vis.x) * Math.min(1, delta * 22);
       game.vis.z += (game.player.z - game.vis.z) * Math.min(1, delta * 20);
       game.vis.y += (getStandHeight(game.rows.get(game.player.z)) - game.vis.y) * Math.min(1, delta * 16);
       const currentRow = createGameRow(game.player.z);
-      const carHit = currentRow.cars.some(car => Math.abs(car.x - game.player.x) < 0.57);
+      const carHit = currentRow.cars.some(car => Math.abs(car.x - game.player.x) < car.len * 0.39);
       let waterFall = false;
       if (currentRow.type === "river" || currentRow.type === "water") {
         let platform = currentRow.platforms.find(item => item.id === game.player.ridingPlatform);
@@ -1212,7 +1300,9 @@
       } else {
         game.player.ridingPlatform = null;
       }
-      if (carHit || waterFall) {
+      const tooSlow = game.scroll - game.player.z > 1.4;
+      if (carHit || waterFall || tooSlow) {
+        game.endReason = tooSlow && !carHit && !waterFall ? "slow" : "";
         finishSession();
         return;
       }
