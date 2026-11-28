@@ -45,24 +45,40 @@
             </div>
           </section>
 
-          <section class="hero-art" aria-label="過馬路遊戲場景背景">
-            <div class="art-topline"><span>WORLD 01</span><span class="live-dot"></span><span>街區探險</span></div>
-            <div class="pixel-world" aria-hidden="true">
-              <div class="world-cloud cloud-one"></div>
-              <div class="world-cloud cloud-two"></div>
-              <div class="world-grass grass-top"></div>
-              <div class="road road-one"><i></i><i></i><i></i><b class="car car-red"></b><b class="car car-yellow"></b></div>
-              <div class="median"><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="road road-two"><i></i><i></i><i></i><b class="car car-blue"></b><b class="car car-purple"></b></div>
-              <div class="river"><span></span><span></span><span></span><b class="log log-a"></b><b class="log log-b"></b></div>
-              <div class="world-grass grass-bottom"></div>
-              <b class="tumbleweed"></b>
-              <div class="tree tree-a"><i></i></div>
-              <div class="tree tree-b"><i></i></div>
-              <div class="hero-chicken"><i class="chicken-comb"></i><i class="chicken-eye"></i><i class="chicken-beak"></i><i class="chicken-wing"></i><i class="chicken-foot foot-a"></i><i class="chicken-foot foot-b"></i></div>
-              <div class="spark spark-a">✦</div><div class="spark spark-b">✧</div><div class="spark spark-c">✦</div>
+          <section class="hero-art" aria-label="大廳背景動畫">
+            <div class="lobby-scene" aria-hidden="true">
+              <div class="ls-sun"><i class="ls-rays"></i><b></b></div>
+              <i class="ls-twinkle t1"></i><i class="ls-twinkle t2"></i><i class="ls-twinkle t3"></i><i class="ls-twinkle t4"></i>
+              <div class="ls-cloud c1"></div><div class="ls-cloud c2"></div><div class="ls-cloud c3"></div><div class="ls-cloud c4"></div>
+              <svg class="ls-birds b1" viewBox="0 0 60 24"><path d="M2 14 Q10 2 18 12 Q26 2 34 14" /><path d="M36 8 Q42 0 48 7 Q54 0 58 9" /></svg>
+              <svg class="ls-birds b2" viewBox="0 0 60 24"><path d="M2 14 Q10 2 18 12 Q26 2 34 14" /></svg>
+              <svg class="ls-mountains" viewBox="0 0 1440 260" preserveAspectRatio="none"><path d="M0 260 L0 170 L150 80 L290 175 L430 100 L600 190 L760 70 L930 185 L1090 95 L1250 175 L1340 120 L1440 170 L1440 260 Z" /></svg>
+              <div class="ls-balloon">
+                <svg viewBox="0 0 200 270">
+                  <path class="bl-body" d="M100 6 C40 6 6 50 6 96 C6 140 46 172 80 190 L120 190 C154 172 194 140 194 96 C194 50 160 6 100 6 Z"/>
+                  <path class="bl-stripe-a" d="M100 6 C70 20 56 56 56 96 C56 140 72 172 84 190 L116 190 C128 172 144 140 144 96 C144 56 130 20 100 6 Z"/>
+                  <path class="bl-stripe-b" d="M100 6 C88 30 84 62 84 96 C84 140 90 172 94 190 L106 190 C110 172 116 140 116 96 C116 62 112 30 100 6 Z"/>
+                  <path class="bl-shine" d="M32 70 C38 46 56 28 74 20" />
+                  <path class="bl-rope" d="M80 190 L72 222 M120 190 L128 222 M96 190 L94 222 M104 190 L106 222" />
+                  <rect class="bl-basket" x="66" y="222" width="68" height="40" rx="9"/>
+                  <path class="bl-weave" d="M66 236 H134 M66 248 H134 M86 222 V262 M100 222 V262 M114 222 V262" />
+                  <g class="bl-chick">
+                    <circle cx="100" cy="212" r="19" fill="#ffda74" stroke="#e0a947" stroke-width="3"/>
+                    <path d="M92 195 Q96 186 100 194 Q104 184 108 195" fill="#ee795e"/>
+                    <circle cx="93" cy="210" r="2.6" fill="#343b32"/><circle cx="107" cy="210" r="2.6" fill="#343b32"/>
+                    <path d="M95 217 L105 217 L100 224 Z" fill="#f39a43"/>
+                    <circle cx="88" cy="217" r="3.6" fill="#ffb59c" opacity=".7"/><circle cx="112" cy="217" r="3.6" fill="#ffb59c" opacity=".7"/>
+                  </g>
+                </svg>
+              </div>
+              <div class="ls-balloon far"><svg viewBox="0 0 100 140"><ellipse cx="50" cy="48" rx="40" ry="44" fill="#8bc8dd"/><path d="M50 4 C34 20 30 60 40 92 L60 92 C70 60 66 20 50 4Z" fill="#ffffff" opacity=".7"/><path d="M40 92 L44 112 M60 92 L56 112" stroke="#8a7458" stroke-width="2" fill="none"/><rect x="38" y="112" width="24" height="16" rx="4" fill="#b88a58"/></svg></div>
+              <svg class="ls-hills hills-back" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 150 C120 100 260 90 380 140 S640 200 760 150 S1060 80 1180 130 S1380 160 1440 130 V300 H0 Z" /></svg>
+              <div class="ls-windmill"><i class="wm-tower"></i><i class="wm-roof"></i><span class="wm-blades"><b></b><b></b><b></b><b></b></span></div>
+              <svg class="ls-hills hills-mid" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 170 C160 110 300 120 440 165 S720 230 880 170 S1180 100 1320 150 S1420 170 1440 160 V300 H0 Z" /></svg>
+              <svg class="ls-hills hills-front" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 190 C140 150 300 150 460 190 S760 240 940 190 S1260 140 1440 190 V300 H0 Z" /></svg>
+              <div class="ls-flowers"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i></div>
+              <i class="ls-petal p1"></i><i class="ls-petal p2"></i><i class="ls-petal p3"></i><i class="ls-petal p4"></i><i class="ls-petal p5"></i><i class="ls-petal p6"></i>
             </div>
-            <div class="art-caption"><span class="caption-stamp">NEW</span><strong>下一站，未知的冒險！</strong><span>→</span></div>
           </section>
         </div>
       </section>
@@ -123,12 +139,8 @@
         <section class="session-stage panel" id="game-stage" aria-label="遊戲場地">
           <canvas id="game-canvas" aria-label="點擊畫面讓小雞往前跳，避開車輛"></canvas>
           <div id="game-chick-sprite" class="hero-chicken game-chick-sprite" aria-hidden="true"><i class="chicken-comb"></i><i class="chicken-eye"></i><i class="chicken-beak"></i><i class="chicken-wing"></i><i class="chicken-foot foot-a"></i><i class="chicken-foot foot-b"></i></div>
-          <div class="game-stage-hint"><span>點擊場地空白處或按空白鍵前進</span><span>方向鍵 ← → 可左右移動</span></div>
+          <div class="game-stage-hint"><span>點擊場地空白處或按空白鍵前進</span><span>方向鍵 ← → 可左右移動</span><span>停太久畫面會追上小雞！</span></div>
         </section>
-      </section>
-
-      <section class="view result-view" id="view-result" aria-labelledby="result-title" hidden>
-        <div class="result-card panel"><span class="result-confetti" aria-hidden="true">✦　✧　✦</span><div class="result-medal" aria-hidden="true">🐥</div><span class="section-kicker">ADVENTURE SUMMARY</span><h1 id="result-title">這趟冒險結束了！</h1><p class="result-subtitle" id="result-subtitle">再試一次，看看能不能走得更遠。</p><div class="result-score"><small>本次前進步數</small><strong id="result-score">0</strong><span>步</span></div><div class="result-detail"><span>選擇模式<strong id="result-mode">經典漫遊</strong></span><span>使用角色<strong id="result-character">小雞</strong></span></div><div class="result-actions"><button class="button button-primary button-large" type="button" data-action="restart-session">再玩一次</button><button class="button button-outline button-large" type="button" data-action="return-home">回到大廳</button></div></div>
       </section>
     </main>
 
@@ -146,6 +158,20 @@
   <div class="overlay" id="pause-overlay" hidden>
     <section class="pause-dialog panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <span class="pause-icon" aria-hidden="true">Ⅱ</span><span class="section-kicker">PAUSED</span><h2 id="pause-title">稍作休息</h2><p>挑戰已暫停，你可以繼續前進或返回大廳。</p><div class="pause-actions"><button class="button button-primary" type="button" data-action="resume-session">繼續</button><button class="button button-outline" type="button" data-action="exit-session">離開挑戰</button></div>
+    </section>
+  </div>
+
+  <div class="overlay result-overlay" id="result-overlay" hidden>
+    <section class="result-dialog panel" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="result-top">
+        <span class="result-reason-icon" id="result-reason-icon" aria-hidden="true">💥</span>
+        <div><span class="section-kicker">ADVENTURE SUMMARY</span><h2 id="result-title">這趟冒險結束了！</h2></div>
+      </div>
+      <div class="result-reason-pill"><small>結束原因</small><strong id="result-reason">被車撞到</strong></div>
+      <p class="result-subtitle" id="result-subtitle">再試一次，看看能不能走得更遠。</p>
+      <div class="result-score"><small>本次前進步數</small><strong id="result-score">0</strong><span>步</span></div>
+      <div class="result-detail"><span>最高紀錄<strong id="result-best">0</strong></span><span>選擇模式<strong id="result-mode">經典漫遊</strong></span><span>使用角色<strong id="result-character">小雞</strong></span></div>
+      <div class="result-actions"><button class="button button-primary button-large" type="button" data-action="restart-session">再玩一次</button><button class="button button-outline button-large" type="button" data-action="return-home">回到大廳</button></div>
     </section>
   </div>
 

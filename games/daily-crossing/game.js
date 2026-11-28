@@ -26,8 +26,30 @@
     desert: { name: "沙漠" }
   };
   const RANDOM_THEME_IDS = ["classic", "ocean", "desert"];
-  // 主題設為「全部隨機」時，大廳背景每次隨機挑一個場景。
-  let lobbyRandomTheme = RANDOM_THEME_IDS[Math.floor(Math.random() * RANDOM_THEME_IDS.length)];
+  // 遊戲結束後，先停留這麼久（毫秒）讓玩家看清楚結果，再跳出結算視窗。
+  const GAME_OVER_DELAY = 750;
+  const END_REASONS = {
+    car: {
+      icon: "🚗",
+      label: "被車撞到",
+      subtitle: "前方車流太快了！看準車子之間的空檔再往前跳。"
+    },
+    water: {
+      icon: "🌊",
+      label: "掉進水裡",
+      subtitle: "河裡一定要踩在漂流木上，跳之前先看清楚木頭的位置。"
+    },
+    drift: {
+      icon: "🪵",
+      label: "被漂流木帶出邊界",
+      subtitle: "漂流木會一直移動，記得趕在被帶出畫面前往前跳。"
+    },
+    slow: {
+      icon: "⏱️",
+      label: "停太久被畫面追上",
+      subtitle: "畫面會不停往前，記得持續往前跳，不要停太久！"
+    }
+  };
   const CHARACTERS = [
     {
       id: "chick",
@@ -82,7 +104,7 @@
     catalog: () => ({ current: state.viewedCharacters ? 1 : 0, total: 1 }),
     nickname: () => ({ current: state.nickname !== DEFAULT_NICKNAME ? 1 : 0, total: 1 })
   };
-  const VIEW_IDS = ["home", "modes", "characters", "missions", "ranking", "settings", "game", "result"];
+  const VIEW_IDS = ["home", "modes", "characters", "missions", "ranking", "settings", "game"];
   const IS_EMBEDDED = window.parent !== window;
 
   // DOM
@@ -102,7 +124,8 @@
     gameCanvas: $("game-canvas"),
     gameChickSprite: $("game-chick-sprite"),
     themeGrid: $("theme-grid"),
-    pixelWorld: document.querySelector(".pixel-world")
+    resultOverlay: $("result-overlay"),
+    pauseButton: $("pause-button")
   };
   const gameContext = elements.gameCanvas ? elements.gameCanvas.getContext("2d") : null;
 
@@ -151,6 +174,9 @@
     cameraZ: 0,
     scroll: 0,
     endReason: "",
+    over: false,
+    overAt: 0,
+    hitCar: null,
     themeSeed: 0,
     width: 0,
     height: 0,
@@ -411,6 +437,9 @@
 
     document.body.classList.toggle("is-home", viewName === "home");
     document.body.classList.toggle("is-playing", viewName === "game");
+    if (viewName !== "game" && elements.resultOverlay) {
+      elements.resultOverlay.hidden = true;
+    }
     if (elements.gameChickSprite && viewName !== "game") {
       elements.gameChickSprite.style.display = "none";
     }
@@ -427,7 +456,7 @@
       item.classList.toggle("is-active", item.dataset.view === viewName);
     });
 
-    if (viewName !== "game" && viewName !== "result") {
+    if (viewName !== "game") {
       state.lastView = viewName;
     }
     if (viewName === "characters") {
@@ -457,9 +486,6 @@
     }
 
     state.selectedTheme = themeId;
-    if (themeId === "random") {
-      lobbyRandomTheme = RANDOM_THEME_IDS[Math.floor(Math.random() * RANDOM_THEME_IDS.length)];
-    }
     saveState();
     renderModes();
     renderHUD();
@@ -513,7 +539,10 @@
     state.isPaused = false;
     state.sessionScore = 0;
     hub.submitted = false;
+    game.over = false;
     elements.pauseOverlay.hidden = true;
+    elements.resultOverlay.hidden = true;
+    elements.pauseButton.disabled = false;
     showView("game");
     resetGameBoard();
     sound.start();
@@ -535,23 +564,37 @@
     submitScore(state.sessionScore);
   }
 
-  function finishSession() {
+  // 結束遊戲：先凍結畫面並播放結束效果，稍後再跳出結算視窗（遊戲畫面會保留在背景）。
+  function beginGameOver(timestamp, reason) {
     if (!state.activeSession) {
       return;
     }
 
     state.activeSession = false;
     state.isPaused = false;
-    stopGameBoard();
+    game.endReason = reason;
+    game.over = true;
+    game.overAt = timestamp;
     elements.pauseOverlay.hidden = true;
+    elements.pauseButton.disabled = true;
     saveSessionScore();
+
+    const info = END_REASONS[reason] || END_REASONS.car;
     $("result-score").textContent = String(state.sessionScore);
-    $("result-title").textContent = "這趟冒險結束了！";
-    $("result-subtitle").textContent = game.endReason === "slow"
-      ? "畫面追上小雞了！記得持續往前跳，再試一次吧！"
-      : "前方車流太快了！再試一次，看看能不能走得更遠！";
-    showView("result");
-    sound.pause();
+    $("result-best").textContent = String(getBestScore());
+    $("result-reason-icon").textContent = info.icon;
+    $("result-reason").textContent = info.label;
+    $("result-subtitle").textContent = info.subtitle;
+    sound.fail(reason);
+  }
+
+  function showResultDialog() {
+    stopGameBoard();
+    elements.resultOverlay.hidden = false;
+    const restart = elements.resultOverlay.querySelector('[data-action="restart-session"]');
+    if (restart) {
+      restart.focus({ preventScroll: true });
+    }
   }
 
   function exitSession() {
@@ -559,9 +602,11 @@
       saveSessionScore();
       state.activeSession = false;
       state.isPaused = false;
-      stopGameBoard();
     }
+    stopGameBoard();
+    game.over = false;
     elements.pauseOverlay.hidden = true;
+    elements.resultOverlay.hidden = true;
     showView("home");
     showToast("已返回大廳。");
   }
@@ -605,9 +650,6 @@
 
   // 繪製
   function renderModes() {
-    if (elements.pixelWorld) {
-      elements.pixelWorld.dataset.theme = state.selectedTheme === "random" ? lobbyRandomTheme : state.selectedTheme;
-    }
     elements.modeGrid.querySelectorAll("[data-mode]").forEach(card => {
       const selected = card.dataset.mode === state.selectedMode;
       card.classList.toggle("is-selected", selected);
@@ -776,6 +818,9 @@
     game.cameraZ = 0;
     game.scroll = -1;
     game.endReason = "";
+    game.over = false;
+    game.overAt = 0;
+    game.hitCar = null;
     game.themeSeed = Math.floor(Math.random() * 100000);
     game.lastFrame = 0;
     game.lastMove = 0;
@@ -825,7 +870,11 @@
   // ===== 3D 透視繪製：以斜俯視鏡頭投影方塊世界，鏡頭左右跟隨角色讓角色維持在畫面中央 =====
   const TAU = Math.PI * 2;
   const CAM = { height: 6.5, back: 4.2, pitch: (48 * Math.PI) / 180, playerY: 0.66 };
-    const FAR_ROWS = 24;
+  const FAR_ROWS = 24;
+  // 畫面自動前進的速度（排/秒）。停下來約 2.5 秒內就會被追上，之後隨距離加快。
+  const SCROLL_BASE_SPEED = 0.55;
+  const SCROLL_EXTRA_MAX = 0.5;
+  const SLOW_LIMIT = 0.5;
   const CAR_WRAP = 10.5;
   const LOG_WRAP = 9.5;
   const ROW_TOP = { grass: 0.2, sand: 0.2, road: 0.04, river: -0.1, water: -0.1 };
@@ -1225,7 +1274,7 @@
     }
 
     const firstRow = Math.floor(view.camZ) + FAR_ROWS;
-    const lastRow = Math.ceil(view.camZ) - 3;
+    const lastRow = Math.ceil(view.camZ) - 4;
     const playerRow = Math.round(game.vis.z);
     let playerDrawn = false;
     for (let z = firstRow; z >= lastRow; z -= 1) {
@@ -1239,7 +1288,7 @@
       drawPlayer(ctx, timestamp);
     }
 
-    const danger = Math.max(0, Math.min(1, (game.scroll - game.player.z - 0.5) / 0.9));
+    const danger = Math.max(0, Math.min(1, (game.scroll - game.player.z + 0.2) / 0.7));
     if (danger > 0) {
       const warn = ctx.createLinearGradient(0, height * 0.72, 0, height);
       warn.addColorStop(0, "rgba(230,60,60,0)");
@@ -1261,6 +1310,70 @@
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, width, fogStart);
     }
+    drawGameOverEffect(ctx, timestamp, width, height);
+  }
+
+  // 結束瞬間的提示：標出撞到的車、濺起的水花，或畫面追上的紅光，讓玩家看得出怎麼結束的。
+  function drawGameOverEffect(ctx, t, width, height) {
+    if (!game.over) {
+      return;
+    }
+    const p = Math.max(0, Math.min(1, (t - game.overAt) / GAME_OVER_DELAY));
+    const e = 1 - Math.pow(1 - p, 3);
+    const reason = game.endReason;
+    const px = game.vis.x;
+    const pz = game.vis.z;
+
+    ctx.save();
+    ctx.fillStyle = `rgba(24,34,28,${0.16 * e})`;
+    ctx.fillRect(0, 0, width, height);
+
+    if (reason === "car" && game.hitCar) {
+      const row = game.rows.get(Math.round(game.player.z));
+      const top = row ? ROW_TOP[row.type] : ROW_TOP.road;
+      const c = project(game.hitCar.x, top + 0.3, pz);
+      const pulse = 0.5 + 0.5 * Math.sin(t / 110);
+      ctx.strokeStyle = `rgba(255,70,70,${0.65 + 0.35 * pulse})`;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([9, 6]);
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, game.hitCar.len * 0.62 * c.s, 0.6 * c.s, 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (reason === "car" || reason === "water" || reason === "drift") {
+      const c = project(px, game.vis.y + 0.45, pz);
+      const size = Math.round(c.s * (0.5 + 0.6 * e));
+      ctx.globalAlpha = Math.min(1, e * 1.6);
+      ctx.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#000";
+      ctx.fillText(reason === "car" ? "💥" : "💦", c.x, c.y - c.s * 0.25 * e);
+      ctx.globalAlpha = 1;
+    }
+
+    if (reason === "water" || reason === "drift") {
+      const g = project(px, game.vis.y + 0.02, pz);
+      for (let i = 0; i < 3; i += 1) {
+        const k = Math.max(0, Math.min(1, e * 1.2 - i * 0.18));
+        ctx.strokeStyle = `rgba(255,255,255,${0.75 * (1 - k)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y, (0.3 + 0.9 * k) * g.s, (0.22 + 0.6 * k) * g.s * 0.7, 0, 0, TAU);
+        ctx.stroke();
+      }
+    }
+
+    if (reason === "slow") {
+      const warn = ctx.createLinearGradient(0, height * 0.45, 0, height);
+      warn.addColorStop(0, "rgba(230,60,60,0)");
+      warn.addColorStop(1, `rgba(230,60,60,${0.6 * e})`);
+      ctx.fillStyle = warn;
+      ctx.fillRect(0, height * 0.45, width, height * 0.55);
+    }
+    ctx.restore();
   }
 
   function gameLoop(timestamp) {
@@ -1269,6 +1382,17 @@
     }
     const delta = game.lastFrame ? Math.min((timestamp - game.lastFrame) / 1000, 0.045) : 0;
     game.lastFrame = timestamp;
+
+    // 結束後世界凍結，只播放結束效果，時間到才跳出結算視窗。
+    if (game.over) {
+      drawGameScene(timestamp);
+      if (timestamp - game.overAt >= GAME_OVER_DELAY) {
+        showResultDialog();
+      } else {
+        game.frame = window.requestAnimationFrame(gameLoop);
+      }
+      return;
+    }
 
     if (state.activeSession && !state.isPaused) {
       for (const row of game.rows.values()) {
@@ -1283,17 +1407,19 @@
           if (platform.x < -LOG_WRAP - platform.width) platform.x = LOG_WRAP;
         }
       }
-      // 畫面會自動慢慢往前，越走越快；角色被追到畫面底部就結束。
-      game.scroll += (0.28 + Math.min(0.5, game.player.z * 0.01)) * delta;
+      // 畫面會持續自動往前、越走越快；就算角色停下來，畫面也不會停，被追到畫面底部就結束。
+      game.scroll += (SCROLL_BASE_SPEED + Math.min(SCROLL_EXTRA_MAX, game.player.z * 0.01)) * delta;
       game.scroll = Math.max(game.scroll, game.player.z - 1);
-      game.cameraZ += (Math.max(game.player.z, game.scroll) - game.cameraZ) * Math.min(1, delta * 9);
+      game.cameraZ += (game.scroll + 1 - game.cameraZ) * Math.min(1, delta * 9);
       game.camX += (game.player.x * 0.5 - game.camX) * Math.min(1, delta * 6);
       game.vis.x += (game.player.x - game.vis.x) * Math.min(1, delta * 22);
       game.vis.z += (game.player.z - game.vis.z) * Math.min(1, delta * 20);
       game.vis.y += (getStandHeight(game.rows.get(game.player.z)) - game.vis.y) * Math.min(1, delta * 16);
       const currentRow = createGameRow(game.player.z);
-      const carHit = currentRow.cars.some(car => Math.abs(car.x - game.player.x) < car.len * 0.39);
+      const hitCar = currentRow.cars.find(car => Math.abs(car.x - game.player.x) < car.len * 0.39) || null;
+      const carHit = Boolean(hitCar);
       let waterFall = false;
+      let drifted = false;
       if (currentRow.type === "river" || currentRow.type === "water") {
         let platform = currentRow.platforms.find(item => item.id === game.player.ridingPlatform);
         if (!platform || Math.abs(platform.x - game.player.x) > platform.width / 2 + 0.32) {
@@ -1304,19 +1430,22 @@
           waterFall = true;
         } else {
           game.player.x += platform.direction * platform.speed * delta;
-          if (game.player.x < -4.45 || game.player.x > 4.45) waterFall = true;
+          if (game.player.x < -4.45 || game.player.x > 4.45) {
+            waterFall = true;
+            drifted = true;
+          }
         }
       } else {
         game.player.ridingPlatform = null;
       }
-      const tooSlow = game.scroll - game.player.z > 1.4;
+      const tooSlow = game.scroll - game.player.z > SLOW_LIMIT;
       if (carHit || waterFall || tooSlow) {
-        game.endReason = tooSlow && !carHit && !waterFall ? "slow" : "";
-        finishSession();
-        return;
-      }
-      for (const z of game.rows.keys()) {
-        if (z < game.player.z - 5) game.rows.delete(z);
+        game.hitCar = hitCar;
+        beginGameOver(timestamp, carHit ? "car" : waterFall ? (drifted ? "drift" : "water") : "slow");
+      } else {
+        for (const z of game.rows.keys()) {
+          if (z < game.player.z - 5) game.rows.delete(z);
+        }
       }
     }
 

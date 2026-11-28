@@ -89,6 +89,24 @@
     playTone(784, 0.18, "triangle", 0.04, 0.2);
   }
 
+  // 結束音效：撞車用低沉的下滑音，落水用較輕的水聲，被追上用急促的提示音。
+  function fail(kind) {
+    if (kind === "slow") {
+      playTone(330, 0.12, "triangle", 0.04);
+      playTone(247, 0.2, "triangle", 0.04, 0.12);
+      return;
+    }
+    if (kind === "water" || kind === "drift") {
+      playTone(520, 0.08, "sine", 0.04);
+      playTone(390, 0.14, "sine", 0.035, 0.07);
+      playTone(260, 0.22, "sine", 0.03, 0.16);
+      return;
+    }
+    playTone(220, 0.12, "sawtooth", 0.05);
+    playTone(150, 0.22, "square", 0.045, 0.08);
+    playTone(98, 0.3, "sawtooth", 0.04, 0.2);
+  }
+
   window.GameAudio = Object.freeze({
     setEnabled,
     click,
@@ -96,6 +114,7 @@
     unlock,
     start,
     pause,
-    success
+    success,
+    fail
   });
 })();
