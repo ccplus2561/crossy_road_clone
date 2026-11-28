@@ -22,10 +22,12 @@
   const THEMES = {
     random: { name: "全部隨機" },
     classic: { name: "經典（含河川）" },
-    ocean: { name: "大海" },
+    antarctic: { name: "南極" },
+    arctic: { name: "北極" },
     desert: { name: "沙漠" }
   };
-  const RANDOM_THEME_IDS = ["classic", "ocean", "desert"];
+  const RANDOM_THEME_IDS = ["classic", "antarctic", "arctic", "desert"];
+  const isPolar = theme => theme === "antarctic" || theme === "arctic";
   // 遊戲結束後，先停留這麼久（毫秒）讓玩家看清楚結果，再跳出結算視窗。
   const GAME_OVER_DELAY = 750;
   const END_REASONS = {
@@ -184,7 +186,8 @@
     themeSeed: 0,
     width: 0,
     height: 0,
-    pixelRatio: 1
+    pixelRatio: 1,
+    snowA: 0
   });
   const mainGame = createGameObject();
   // 大廳示範：電腦自動遊玩目前選擇的冒險主題，畫面與正式遊戲相同。
@@ -771,8 +774,10 @@
 
     if (theme === "classic") {
       type = z <= 0 ? "grass" : roll < 0.15 ? "river" : (z % 6 === 0 || roll > 0.62 ? "grass" : "road");
-    } else if (theme === "ocean") {
-      type = z <= 0 ? "sand" : roll < 0.3 ? "water" : roll < 0.55 ? "sand" : "road";
+    } else if (theme === "antarctic") {
+      type = z <= 0 ? "snow" : roll < 0.3 ? "water" : roll < 0.56 ? "snow" : "road";
+    } else if (theme === "arctic") {
+      type = z <= 0 ? "snow" : roll < 0.22 ? "water" : roll < 0.58 ? "snow" : "road";
     } else {
       type = z <= 0 || z % 5 === 0 || roll < 0.62 ? "sand" : "road";
     }
@@ -894,7 +899,7 @@
   const SLOW_LIMIT = 0.5;
   const CAR_WRAP = 10.5;
   const LOG_WRAP = 9.5;
-  const ROW_TOP = { grass: 0.2, sand: 0.2, road: 0.04, river: -0.1, water: -0.1 };
+  const ROW_TOP = { grass: 0.2, sand: 0.2, snow: 0.2, road: 0.04, river: -0.1, water: -0.1 };
   const BASE_Y = -0.6;
   const view = { cx: 0, cy: 0, focal: 1, camX: 0, camZ: 0, sinP: Math.sin(CAM.pitch), cosP: Math.cos(CAM.pitch) };
   const shadeCache = new Map();
@@ -1008,6 +1013,14 @@
     const z = row.z;
     const x0 = platform.x - platform.width / 2;
     const x1 = platform.x + platform.width / 2;
+    if (isPolar(row.theme)) {
+      // 極地：浮冰塊取代漂流木。
+      flat(ctx, x0 + 0.06, x1 + 0.06, top + 0.004, z - 0.26, z + 0.38, "rgba(8,40,60,.3)");
+      drawBox(ctx, x0, x1, top - 0.04, top + 0.22, z - 0.32, z + 0.32, "#cfe6f2", { top: "#eaf7fd", side: "#9fc3d6" });
+      drawBox(ctx, x0 + 0.1, x1 - 0.1, top + 0.22, top + 0.28, z - 0.22, z + 0.22, "#ffffff", { top: "#ffffff", side: "#dcebf4" });
+      flat(ctx, x0 + 0.2, x1 - 0.3, top + 0.284, z - 0.08, z - 0.04, "rgba(150,195,220,.55)");
+      return;
+    }
     flat(ctx, x0 + 0.06, x1 + 0.06, top + 0.004, z - 0.26, z + 0.38, "rgba(10,45,50,.28)");
     drawBox(ctx, x0, x1, top - 0.04, top + 0.28, z - 0.3, z + 0.3, "#9b7044", { top: "#b88a58", side: "#6f4d2d" });
     flat(ctx, x0 + 0.12, x1 - 0.12, top + 0.284, z - 0.1, z - 0.04, "rgba(255,225,172,.38)");
@@ -1021,6 +1034,22 @@
     const r = item.r;
     const bx = (dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
       drawBox(ctx, x + dx0 * k, x + dx1 * k, top + dy0 * k, top + dy1 * k, z + dz0 * k, z + dz1 * k, color, o);
+    // bs：以 ox 為中心、sc 倍縮放的方塊（用來畫成群的小物件）。
+    const bs = (ox, sc, dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
+      bx(ox + dx0 * sc, ox + dx1 * sc, dy0 * sc, dy1 * sc, dz0 * sc, dz1 * sc, color, o);
+    const penguin = (ox, sc) => {
+      bs(ox, sc, -0.12, -0.02, 0, 0.05, -0.2, -0.04, "#f39a43");
+      bs(ox, sc, 0.02, 0.12, 0, 0.05, -0.2, -0.04, "#f39a43");
+      bs(ox, sc, -0.17, 0.17, 0.05, 0.62, -0.13, 0.13, "#2b3a4d", { top: "#3a4c62", side: "#1f2b3a" });
+      bs(ox, sc, -0.1, 0.1, 0.1, 0.52, -0.16, -0.13, "#f6f8fa");
+      bs(ox, sc, -0.23, -0.17, 0.25, 0.55, -0.06, 0.08, "#243242");
+      bs(ox, sc, 0.17, 0.23, 0.25, 0.55, -0.06, 0.08, "#243242");
+      bs(ox, sc, -0.13, 0.13, 0.62, 0.86, -0.12, 0.12, "#243242", { top: "#33465c" });
+      bs(ox, sc, -0.12, 0.12, 0.64, 0.7, -0.14, -0.12, "#f4c84a");
+      bs(ox, sc, -0.04, 0.04, 0.7, 0.76, -0.2, -0.12, "#f39a43");
+      bs(ox, sc, -0.09, -0.05, 0.77, 0.81, -0.14, -0.12, "#ffffff");
+      bs(ox, sc, 0.05, 0.09, 0.77, 0.81, -0.14, -0.12, "#ffffff");
+    };
     flat(ctx, x - 0.3 * k, x + 0.6 * k, top + 0.004, z - 0.25 * k, z + 0.45 * k, "rgba(24,40,28,.17)");
 
     if (row.type === "grass") {
@@ -1059,50 +1088,308 @@
         bx(0.05, 0.15, 0.14, 0.34, 0.05, 0.15, "#ff7fa0");
         bx(0.2, 0.28, 0.14, 0.26, -0.12, -0.04, "#ffffff");
       }
-    } else if (row.theme === "ocean") {
-      if (r < 0.3) { // 高棕櫚
-        bx(-0.1, 0.1, 0, 1.0, -0.1, 0.1, "#b98a55");
-        bx(-0.58, 0.58, 1.0, 1.12, -0.12, 0.12, "#4caf6a");
-        bx(-0.12, 0.12, 1.0, 1.12, -0.58, 0.58, "#4caf6a");
-        bx(-0.14, 0.14, 1.12, 1.3, -0.14, 0.14, "#3f9b5a");
-      } else if (r < 0.5) { // 矮棕櫚
-        bx(-0.09, 0.09, 0, 0.6, -0.09, 0.09, "#c49a62");
-        bx(-0.45, 0.45, 0.6, 0.7, -0.1, 0.1, "#4caf6a");
-        bx(-0.1, 0.1, 0.6, 0.7, -0.45, 0.45, "#4caf6a");
-      } else if (r < 0.68) { // 海灘傘
-        bx(-0.04, 0.04, 0, 0.9, -0.04, 0.04, "#e8e0d0");
-        bx(-0.5, 0.5, 0.9, 1.0, -0.5, 0.5, "#ff7a7a");
-        bx(-0.3, 0.3, 1.0, 1.08, -0.3, 0.3, "#ffffff");
-      } else if (r < 0.84) { // 礁石
-        bx(-0.38, 0.38, 0, 0.34, -0.3, 0.3, "#8d98a0");
-        bx(-0.22, 0.2, 0.34, 0.52, -0.15, 0.15, "#a8b3ba");
-      } else { // 漂流木與貝殼
-        bx(-0.5, 0.5, 0, 0.1, -0.08, 0.08, "#a67b4f");
-        bx(0.2, 0.4, 0, 0.12, 0.15, 0.35, "#f2a7b5");
-      }
+    } else if (row.theme === "antarctic") {
+      const list = [
+        () => penguin(0, 1),
+        () => { penguin(-0.3, 1); penguin(0.32, 0.7); },
+        () => { // 冰山
+          bx(-0.5, 0.5, 0, 0.35, -0.35, 0.35, "#bfe0ee", { top: "#e9f8ff", side: "#8fbdd2" });
+          bx(-0.34, 0.3, 0.35, 0.85, -0.25, 0.25, "#cdeaf6", { top: "#f2fcff", side: "#9cc7da" });
+          bx(-0.18, 0.12, 0.85, 1.3, -0.14, 0.14, "#d9f1fa", { top: "#ffffff", side: "#a9d0e2" });
+          bx(0.2, 0.45, 0.35, 0.62, -0.2, 0.2, "#b4d9e8", { top: "#e2f6fe" });
+        },
+        () => { // 海豹
+          bx(-0.2, 0.2, 0, 0.26, -0.45, 0.35, "#8d9aa6", { top: "#a6b3bd", side: "#6b7783" });
+          bx(-0.14, 0.14, 0.08, 0.36, -0.62, -0.42, "#98a5b0", { top: "#b3bfc8" });
+          bx(-0.05, 0.05, 0.2, 0.27, -0.66, -0.62, "#1f2a33");
+          bx(-0.1, -0.06, 0.28, 0.33, -0.64, -0.62, "#1f2a33");
+          bx(0.06, 0.1, 0.28, 0.33, -0.64, -0.62, "#1f2a33");
+          bx(-0.34, -0.2, 0, 0.08, -0.5, -0.2, "#7a8793");
+          bx(0.2, 0.34, 0, 0.08, -0.5, -0.2, "#7a8793");
+          bx(-0.18, 0.18, 0.04, 0.12, 0.35, 0.6, "#7a8793");
+        },
+        () => { // 雪丘
+          bx(-0.55, 0.55, 0, 0.3, -0.4, 0.4, "#eef7fc", { top: "#ffffff", side: "#cadfec" });
+          bx(-0.35, 0.35, 0.3, 0.55, -0.28, 0.28, "#f5fbff", { top: "#ffffff", side: "#d6e8f2" });
+          bx(0.3, 0.5, 0.3, 0.42, 0, 0.2, "#b8dff0", { top: "#e2f6fe" });
+        },
+        () => { // 科考站小屋
+          bx(-0.4, 0.4, 0, 0.45, -0.3, 0.3, "#e8643c", { top: "#f4825c", side: "#b8482a" });
+          bx(-0.44, 0.44, 0.45, 0.55, -0.34, 0.34, "#ffffff", { top: "#ffffff", side: "#dbe8f0" });
+          bx(-0.1, 0.1, 0, 0.28, -0.32, -0.3, "#3b4a57");
+          bx(0.15, 0.3, 0.2, 0.34, -0.32, -0.3, "#bfe3f0");
+          bx(0.25, 0.28, 0.55, 1.1, 0, 0.03, "#444f58");
+        },
+        () => { // 旗桿
+          bx(-0.2, 0.2, 0, 0.12, -0.2, 0.2, "#ffffff", { side: "#d6e6ef" });
+          bx(-0.03, 0.03, 0.12, 1.2, -0.03, 0.03, "#6a7782");
+          bx(0.03, 0.45, 0.9, 1.15, -0.02, 0.02, "#e24b4b");
+        },
+        () => { // 冰晶
+          bx(-0.2, -0.06, 0, 0.7, -0.1, 0.1, "#a9dcf0", { top: "#e6f9ff", side: "#7fbad4" });
+          bx(0.0, 0.14, 0, 1.0, -0.1, 0.1, "#bfe8f7", { top: "#f2fdff", side: "#8cc6dd" });
+          bx(0.18, 0.3, 0, 0.5, -0.08, 0.08, "#9fd3ea", { top: "#e0f6fe" });
+          bx(-0.05, 0.07, 0, 0.45, 0.12, 0.24, "#aedcf0", { top: "#e6f9ff" });
+        },
+        () => { // 覆雪岩石
+          bx(-0.38, 0.38, 0, 0.34, -0.3, 0.3, "#7f8b95", { top: "#ffffff", side: "#5f6a74" });
+          bx(-0.22, 0.2, 0.34, 0.5, -0.16, 0.16, "#ffffff", { side: "#dbe8f0" });
+        }
+      ];
+      list[Math.min(list.length - 1, Math.floor(r * list.length))]();
+    } else if (row.theme === "arctic") {
+      const spruce = (ox, sc) => {
+        bs(ox, sc, -0.09, 0.09, 0, 0.35, -0.09, 0.09, "#6b4a30");
+        bs(ox, sc, -0.46, 0.46, 0.3, 0.6, -0.46, 0.46, "#2f6b55", { top: "#f4fbff", side: "#245443" });
+        bs(ox, sc, -0.34, 0.34, 0.6, 0.9, -0.34, 0.34, "#33745b", { top: "#f4fbff", side: "#285c49" });
+        bs(ox, sc, -0.22, 0.22, 0.9, 1.2, -0.22, 0.22, "#3a7f62", { top: "#f8fcff", side: "#2d6652" });
+        bs(ox, sc, -0.1, 0.1, 1.2, 1.45, -0.1, 0.1, "#44896a", { top: "#ffffff" });
+      };
+      const list = [
+        () => spruce(0, 1),
+        () => { spruce(-0.3, 0.85); spruce(0.35, 0.6); },
+        () => { // 北極熊
+          bx(-0.3, 0.3, 0.2, 0.65, -0.35, 0.45, "#f6f8fa", { top: "#ffffff", side: "#d5dde4" });
+          bx(-0.2, 0.2, 0.32, 0.72, -0.65, -0.35, "#f9fbfc", { top: "#ffffff", side: "#d9e1e7" });
+          bx(-0.1, 0.1, 0.34, 0.5, -0.78, -0.65, "#eef3f6", { top: "#ffffff" });
+          bx(-0.04, 0.04, 0.44, 0.5, -0.8, -0.78, "#1d2730");
+          bx(-0.14, -0.09, 0.56, 0.61, -0.67, -0.65, "#1d2730");
+          bx(0.09, 0.14, 0.56, 0.61, -0.67, -0.65, "#1d2730");
+          bx(-0.2, -0.1, 0.72, 0.82, -0.55, -0.45, "#e8eef2");
+          bx(0.1, 0.2, 0.72, 0.82, -0.55, -0.45, "#e8eef2");
+          bx(-0.26, -0.08, 0, 0.2, -0.3, -0.1, "#eef3f6");
+          bx(0.08, 0.26, 0, 0.2, -0.3, -0.1, "#eef3f6");
+          bx(-0.26, -0.08, 0, 0.2, 0.2, 0.4, "#eef3f6");
+          bx(0.08, 0.26, 0, 0.2, 0.2, 0.4, "#eef3f6");
+        },
+        () => { // 冰屋
+          bx(-0.5, 0.5, 0, 0.3, -0.45, 0.45, "#eaf4fa", { top: "#ffffff", side: "#c3d8e6" });
+          bx(-0.38, 0.38, 0.3, 0.55, -0.33, 0.33, "#f2f9fd", { top: "#ffffff", side: "#cfe1ec" });
+          bx(-0.22, 0.22, 0.55, 0.72, -0.2, 0.2, "#f8fcff", { top: "#ffffff", side: "#d8e8f1" });
+          bx(-0.14, 0.14, 0, 0.2, -0.5, -0.45, "#3d5a73");
+        },
+        () => { // 雪人
+          bx(-0.28, 0.28, 0, 0.34, -0.28, 0.28, "#f4faff", { top: "#ffffff", side: "#cfe1ec" });
+          bx(-0.2, 0.2, 0.34, 0.62, -0.2, 0.2, "#f8fcff", { top: "#ffffff", side: "#d6e6f0" });
+          bx(-0.15, 0.15, 0.62, 0.86, -0.15, 0.15, "#ffffff", { side: "#dbe8f0" });
+          bx(-0.2, 0.2, 0.6, 0.67, -0.22, -0.18, "#e24b4b");
+          bx(-0.02, 0.02, 0.72, 0.76, -0.22, -0.15, "#f08a3c");
+          bx(-0.09, -0.05, 0.78, 0.82, -0.16, -0.14, "#222");
+          bx(0.05, 0.09, 0.78, 0.82, -0.16, -0.14, "#222");
+        },
+        () => { // 冰塊
+          bx(-0.4, 0.2, 0, 0.4, -0.3, 0.25, "#bfe0ee", { top: "#eaf8ff", side: "#90bdd2" });
+          bx(0.1, 0.45, 0, 0.26, -0.15, 0.3, "#cfe9f5", { top: "#f2fcff", side: "#9cc7da" });
+          bx(-0.28, 0.06, 0.4, 0.6, -0.16, 0.12, "#d6eef8", { top: "#ffffff" });
+        },
+        () => { // 北極狐
+          bx(-0.14, 0.14, 0.1, 0.32, -0.25, 0.2, "#f3f8fb", { top: "#ffffff", side: "#d3dee5" });
+          bx(-0.1, 0.1, 0.18, 0.4, -0.4, -0.25, "#f7fbfd", { top: "#ffffff" });
+          bx(-0.1, -0.04, 0.4, 0.5, -0.36, -0.3, "#e3edf3");
+          bx(0.04, 0.1, 0.4, 0.5, -0.36, -0.3, "#e3edf3");
+          bx(-0.03, 0.03, 0.24, 0.28, -0.43, -0.4, "#222");
+          bx(-0.07, -0.04, 0.3, 0.34, -0.41, -0.4, "#222");
+          bx(0.04, 0.07, 0.3, 0.34, -0.41, -0.4, "#222");
+          bx(-0.12, -0.05, 0, 0.1, -0.2, -0.1, "#eef3f6");
+          bx(0.05, 0.12, 0, 0.1, -0.2, -0.1, "#eef3f6");
+          bx(-0.07, 0.07, 0.15, 0.35, 0.2, 0.5, "#ffffff", { side: "#dfe9ef" });
+        },
+        () => { // 覆雪岩石
+          bx(-0.4, 0.4, 0, 0.34, -0.3, 0.3, "#7f8b95", { top: "#ffffff", side: "#5f6a74" });
+          bx(-0.24, 0.22, 0.34, 0.5, -0.16, 0.16, "#ffffff", { side: "#dbe8f0" });
+        },
+        () => { // 冰釣小洞
+          flat(ctx, x - 0.5 * k, x + 0.5 * k, top + 0.006, z - 0.35 * k, z + 0.35 * k, "#dcecf5");
+          flat(ctx, x - 0.4 * k, x + 0.4 * k, top + 0.008, z - 0.27 * k, z + 0.27 * k, "#3f8fb0");
+          bx(0.55, 0.75, 0, 0.18, -0.1, 0.1, "#9b7044", { top: "#b88a58" });
+          bx(-0.65, -0.6, 0, 0.7, 0.2, 0.25, "#6b4a30");
+          bx(-0.65, -0.05, 0.66, 0.7, 0.2, 0.25, "#6b4a30");
+        }
+      ];
+      list[Math.min(list.length - 1, Math.floor(r * list.length))]();
     } else {
-      if (r < 0.3) { // 高仙人掌
-        bx(-0.14, 0.14, 0, 0.85, -0.14, 0.14, "#5f9e5a");
-        bx(-0.38, -0.14, 0.35, 0.47, -0.07, 0.07, "#6aab63");
-        bx(-0.38, -0.26, 0.47, 0.7, -0.07, 0.07, "#6aab63");
-        bx(0.14, 0.36, 0.5, 0.62, -0.07, 0.07, "#6aab63");
-        bx(0.26, 0.36, 0.62, 0.8, -0.07, 0.07, "#6aab63");
-      } else if (r < 0.5) { // 圓球仙人掌
-        bx(-0.25, 0.25, 0, 0.38, -0.25, 0.25, "#6aab63");
-        bx(-0.06, 0.06, 0.38, 0.46, -0.06, 0.06, "#ff7fa0");
-      } else if (r < 0.65) { // 小仙人掌叢
-        bx(-0.3, -0.12, 0, 0.5, -0.1, 0.1, "#5f9e5a");
-        bx(0.02, 0.22, 0, 0.7, -0.12, 0.08, "#6aab63");
-        bx(-0.06, 0.06, 0, 0.3, 0.12, 0.26, "#5f9e5a");
-      } else if (r < 0.82) { // 沙漠岩石
-        bx(-0.42, 0.42, 0, 0.4, -0.3, 0.3, "#b98a5b");
-        bx(-0.28, 0.26, 0.4, 0.7, -0.2, 0.2, "#c99b6a");
-      } else { // 枯木叢
-        bx(-0.05, 0.05, 0, 0.6, -0.05, 0.05, "#8a6a45");
-        bx(-0.3, 0.0, 0.35, 0.42, -0.04, 0.04, "#8a6a45");
-        bx(0.0, 0.28, 0.45, 0.52, -0.04, 0.04, "#8a6a45");
+      const list = [
+        () => { // 高仙人掌
+          bx(-0.14, 0.14, 0, 0.85, -0.14, 0.14, "#5f9e5a");
+          bx(-0.38, -0.14, 0.35, 0.47, -0.07, 0.07, "#6aab63");
+          bx(-0.38, -0.26, 0.47, 0.7, -0.07, 0.07, "#6aab63");
+          bx(0.14, 0.36, 0.5, 0.62, -0.07, 0.07, "#6aab63");
+          bx(0.26, 0.36, 0.62, 0.8, -0.07, 0.07, "#6aab63");
+        },
+        () => { // 圓球仙人掌
+          bx(-0.25, 0.25, 0, 0.38, -0.25, 0.25, "#6aab63");
+          bx(-0.06, 0.06, 0.38, 0.46, -0.06, 0.06, "#ff7fa0");
+        },
+        () => { // 小仙人掌叢
+          bx(-0.3, -0.12, 0, 0.5, -0.1, 0.1, "#5f9e5a");
+          bx(0.02, 0.22, 0, 0.7, -0.12, 0.08, "#6aab63");
+          bx(-0.06, 0.06, 0, 0.3, 0.12, 0.26, "#5f9e5a");
+        },
+        () => { // 紅砂岩柱
+          bx(-0.5, 0.5, 0, 0.3, -0.4, 0.4, "#c0764a", { top: "#d28a5a", side: "#8f5230" });
+          bx(-0.42, 0.42, 0.3, 0.55, -0.33, 0.33, "#d28a5a", { top: "#e0a070", side: "#a86239" });
+          bx(-0.32, 0.34, 0.55, 0.9, -0.26, 0.26, "#b86a40", { top: "#cf8656", side: "#8a4f2e" });
+          bx(-0.22, 0.24, 0.9, 1.15, -0.18, 0.18, "#d6955f", { top: "#e6ad7c", side: "#a8693c" });
+        },
+        () => { // 沙漠岩石
+          bx(-0.42, 0.42, 0, 0.4, -0.3, 0.3, "#b98a5b");
+          bx(-0.28, 0.26, 0.4, 0.7, -0.2, 0.2, "#c99b6a");
+        },
+        () => { // 枯木
+          bx(-0.05, 0.05, 0, 0.6, -0.05, 0.05, "#8a6a45");
+          bx(-0.3, 0.0, 0.35, 0.42, -0.04, 0.04, "#8a6a45");
+          bx(0.0, 0.28, 0.45, 0.52, -0.04, 0.04, "#8a6a45");
+          bx(-0.3, -0.24, 0.42, 0.62, -0.04, 0.04, "#8a6a45");
+          bx(0.22, 0.28, 0.52, 0.72, -0.04, 0.04, "#8a6a45");
+        },
+        () => { // 駱駝
+          bx(-0.2, -0.1, 0, 0.45, -0.34, -0.24, "#b98a52");
+          bx(0.1, 0.2, 0, 0.45, -0.34, -0.24, "#b98a52");
+          bx(-0.2, -0.1, 0, 0.45, 0.3, 0.4, "#b98a52");
+          bx(0.1, 0.2, 0, 0.45, 0.3, 0.4, "#b98a52");
+          bx(-0.25, 0.25, 0.45, 0.85, -0.4, 0.45, "#d1a063", { top: "#e0b57b", side: "#a87c45" });
+          bx(-0.27, 0.27, 0.8, 0.88, -0.12, 0.16, "#c9533e", { top: "#dc6a52", side: "#9e3d2c" });
+          bx(-0.17, 0.17, 0.88, 1.12, -0.05, 0.3, "#c99658", { top: "#dcae72", side: "#a87c45" });
+          bx(-0.1, 0.1, 0.7, 1.2, -0.52, -0.36, "#d1a063", { top: "#e0b57b" });
+          bx(-0.13, 0.13, 1.05, 1.3, -0.72, -0.5, "#d8aa6d", { top: "#e6bd85" });
+          bx(-0.09, 0.09, 1.07, 1.2, -0.8, -0.72, "#c99658");
+          bx(-0.1, -0.06, 1.2, 1.25, -0.74, -0.72, "#2b2018");
+          bx(0.06, 0.1, 1.2, 1.25, -0.74, -0.72, "#2b2018");
+          bx(-0.03, 0.03, 0.5, 0.78, 0.45, 0.5, "#a87c45");
+        },
+        () => { // 棕櫚樹
+          bx(-0.1, 0.1, 0, 0.6, -0.1, 0.1, "#b98a55");
+          bx(-0.06, 0.14, 0.6, 1.1, -0.08, 0.12, "#a97d49");
+          bx(-0.6, 0.7, 1.1, 1.2, -0.1, 0.14, "#4caf6a");
+          bx(-0.1, 0.14, 1.1, 1.2, -0.6, 0.62, "#4caf6a");
+          bx(-0.16, 0.2, 1.2, 1.32, -0.16, 0.2, "#3f9b5a");
+          bx(0.0, 0.1, 0.98, 1.1, -0.14, -0.06, "#6b4a30");
+          bx(-0.1, 0.0, 0.98, 1.08, -0.12, -0.04, "#6b4a30");
+        },
+        () => { // 綠洲
+          flat(ctx, x - 1.0 * k, x + 0.9 * k, top + 0.006, z - 0.7 * k, z + 0.6 * k, "#9bc86f");
+          flat(ctx, x - 0.85 * k, x + 0.75 * k, top + 0.008, z - 0.55 * k, z + 0.45 * k, "#48b6c8");
+          flat(ctx, x - 0.6 * k, x + 0.2 * k, top + 0.01, z - 0.4 * k, z - 0.28 * k, "#8edbe6");
+          bx(-0.95, -0.85, 0, 0.32, 0.2, 0.3, "#5fa95a");
+          bx(0.8, 0.9, 0, 0.26, -0.3, -0.2, "#5fa95a");
+          bx(0.8, 1.0, 0, 0.6, 0.35, 0.55, "#b98a55");
+          bx(0.6, 1.2, 0.6, 0.68, 0.38, 0.52, "#4caf6a");
+          bx(0.74, 0.86, 0.6, 0.68, 0.2, 0.7, "#4caf6a");
+        },
+        () => { // 金字塔
+          bx(-0.75, 0.75, 0, 0.25, -0.6, 0.6, "#e2b565", { top: "#f2cf8d", side: "#b68a45" });
+          bx(-0.58, 0.58, 0.25, 0.5, -0.45, 0.45, "#e8bf72", { top: "#f6d89c", side: "#bc9250" });
+          bx(-0.4, 0.4, 0.5, 0.75, -0.3, 0.3, "#edc67f", { top: "#f9e1a8", side: "#c29a58" });
+          bx(-0.22, 0.22, 0.75, 1.0, -0.16, 0.16, "#f2cf8d", { top: "#fdeab5", side: "#c8a15f" });
+          bx(-0.08, 0.08, 1.0, 1.12, -0.06, 0.06, "#f6d36b", { top: "#fff0a8" });
+        },
+        () => { // 帳篷
+          bx(-0.5, 0.5, 0, 0.3, -0.4, 0.4, "#e9d9b8", { top: "#f6ebd2", side: "#c4b38e" });
+          bx(-0.4, 0.4, 0.3, 0.5, -0.3, 0.3, "#c9533e", { top: "#dc6a52", side: "#9e3d2c" });
+          bx(-0.22, 0.22, 0.5, 0.66, -0.16, 0.16, "#e9d9b8", { top: "#f6ebd2" });
+          bx(-0.12, 0.12, 0, 0.25, -0.42, -0.4, "#5a3e2a");
+          bx(-0.02, 0.02, 0.66, 1.0, -0.02, 0.02, "#6b4a30");
+          bx(0.02, 0.3, 0.84, 1.0, -0.01, 0.01, "#e8a23a");
+        },
+        () => { // 牛頭骨
+          bx(-0.2, 0.2, 0, 0.16, -0.2, 0.18, "#efe6d2", { top: "#faf3e2", side: "#cfc3a8" });
+          bx(-0.42, -0.2, 0.08, 0.16, -0.05, 0.05, "#e0d5bb");
+          bx(0.2, 0.42, 0.08, 0.16, -0.05, 0.05, "#e0d5bb");
+          bx(-0.13, -0.05, 0.06, 0.12, -0.21, -0.2, "#3b2f26");
+          bx(0.05, 0.13, 0.06, 0.12, -0.21, -0.2, "#3b2f26");
+        },
+        () => { // 沙丘
+          bx(-0.7, 0.7, 0, 0.22, -0.5, 0.5, "#e8bd72", { top: "#f5d595", side: "#c79a52" });
+          bx(-0.45, 0.4, 0.22, 0.4, -0.32, 0.3, "#edc57d", { top: "#f8dca2", side: "#cda058" });
+        },
+        () => { // 風滾草
+          bx(-0.2, 0.2, 0.05, 0.4, -0.2, 0.2, "#b08a52", { top: "#c9a66a", side: "#8a6a3a" });
+          bx(-0.28, 0.28, 0.12, 0.3, -0.1, 0.1, "#c9a66a");
+          bx(-0.1, 0.1, 0.12, 0.3, -0.28, 0.28, "#c9a66a");
+        },
+        () => { // 砂岩拱門
+          bx(-0.5, -0.25, 0, 0.8, -0.2, 0.2, "#c8794c", { top: "#dc9163", side: "#93532f" });
+          bx(0.25, 0.5, 0, 0.8, -0.2, 0.2, "#c8794c", { top: "#dc9163", side: "#93532f" });
+          bx(-0.5, 0.5, 0.8, 1.0, -0.2, 0.2, "#d98d5b", { top: "#e9a577", side: "#a05f36" });
+        },
+        () => { // 蠍子
+          bx(-0.12, 0.12, 0.04, 0.14, -0.18, 0.1, "#3d2f28", { top: "#54413a" });
+          bx(-0.28, -0.12, 0.04, 0.12, -0.28, -0.14, "#4a3a30");
+          bx(0.12, 0.28, 0.04, 0.12, -0.28, -0.14, "#4a3a30");
+          bx(-0.04, 0.04, 0.1, 0.22, 0.1, 0.18, "#3d2f28");
+          bx(-0.04, 0.04, 0.2, 0.34, 0.14, 0.22, "#3d2f28");
+          bx(-0.03, 0.03, 0.3, 0.4, 0.06, 0.14, "#c2452d");
+        }
+      ];
+      list[Math.min(list.length - 1, Math.floor(r * list.length))]();
+    }
+  }
+
+  // 可玩範圍內的低矮小景物（不超過小雞的高度，不影響判斷路線）。
+  function drawGroundDetails(ctx, row, top) {
+    const z = row.z;
+    const desert = row.theme === "desert";
+    for (let i = 0; i < 4; i += 1) {
+      if (randomForRow(z * 17.3 + i * 5.9 + 201) < 0.42) {
+        continue;
+      }
+      const x = (randomForRow(z * 9.1 + i * 3.7 + 77) - 0.5) * 8.6;
+      const dz = z - 0.32 + randomForRow(z * 4.3 + i * 2.9 + 31) * 0.6;
+      const pick = randomForRow(z * 6.7 + i * 8.3 + 9);
+      if (desert) {
+        if (pick < 0.28) { // 小石頭
+          drawBox(ctx, x, x + 0.13, top, top + 0.08, dz, dz + 0.1, "#b58a58");
+          drawBox(ctx, x + 0.17, x + 0.27, top, top + 0.05, dz + 0.03, dz + 0.11, "#c79a68");
+        } else if (pick < 0.5) { // 乾草
+          drawBox(ctx, x, x + 0.03, top, top + 0.2, dz, dz + 0.03, "#b59a4e");
+          drawBox(ctx, x + 0.07, x + 0.1, top, top + 0.14, dz + 0.02, dz + 0.05, "#c4a95a");
+          drawBox(ctx, x + 0.14, x + 0.17, top, top + 0.18, dz, dz + 0.03, "#b59a4e");
+        } else if (pick < 0.68) { // 小仙人掌苗
+          drawBox(ctx, x, x + 0.1, top, top + 0.2, dz, dz + 0.1, "#6aab63");
+          drawBox(ctx, x + 0.02, x + 0.08, top + 0.2, top + 0.24, dz + 0.02, dz + 0.08, "#ff7fa0");
+        } else if (pick < 0.84) { // 骨頭
+          drawBox(ctx, x, x + 0.3, top, top + 0.04, dz, dz + 0.05, "#efe6d2");
+          drawBox(ctx, x - 0.04, x + 0.02, top, top + 0.06, dz - 0.02, dz + 0.07, "#efe6d2");
+          drawBox(ctx, x + 0.28, x + 0.34, top, top + 0.06, dz - 0.02, dz + 0.07, "#efe6d2");
+        } else { // 腳印
+          flat(ctx, x, x + 0.12, top + 0.005, dz, dz + 0.16, "rgba(150,105,50,.3)");
+          flat(ctx, x + 0.22, x + 0.34, top + 0.005, dz + 0.2, dz + 0.36, "rgba(150,105,50,.3)");
+        }
+      } else if (pick < 0.3) { // 雪堆
+        drawBox(ctx, x, x + 0.3, top, top + 0.1, dz, dz + 0.16, "#ffffff", { side: "#d6e6f0" });
+      } else if (pick < 0.55) { // 腳印
+        for (let n = 0; n < 4; n += 1) {
+          flat(ctx, x + n * 0.14, x + n * 0.14 + 0.07, top + 0.005, dz + (n % 2) * 0.12, dz + (n % 2) * 0.12 + 0.09, "rgba(100,145,185,.4)");
+        }
+      } else if (pick < 0.8) { // 小冰晶
+        drawBox(ctx, x, x + 0.08, top, top + 0.2, dz, dz + 0.08, "#a9dcf0", { top: "#e6f9ff", side: "#7fbad4" });
+        drawBox(ctx, x + 0.1, x + 0.17, top, top + 0.12, dz + 0.03, dz + 0.1, "#bfe8f7", { top: "#f2fdff" });
+      } else { // 石子
+        drawBox(ctx, x, x + 0.13, top, top + 0.08, dz, dz + 0.1, "#8d98a0", { top: "#ffffff" });
       }
     }
+  }
+
+  // 極地下雪：目前所在地形是南極／北極時，畫面會緩緩飄雪（切換主題時淡入淡出）。
+  function drawSnowfall(ctx, t, width, height) {
+    const row = game.rows.get(Math.round(game.vis.z));
+    const target = row && isPolar(row.theme) ? 1 : 0;
+    game.snowA += (target - game.snowA) * 0.06;
+    if (game.snowA < 0.02) {
+      return;
+    }
+    ctx.fillStyle = "#ffffff";
+    for (let i = 0; i < 70; i += 1) {
+      const sp = 0.4 + randomForRow(i * 3.1) * 0.9;
+      const size = 1.2 + randomForRow(i * 5.3) * 2.2;
+      const x = ((randomForRow(i * 7.7) * width + Math.sin(t * 0.0007 * sp + i) * 18 + t * 0.012 * sp) % (width + 20)) - 10;
+      const y = ((randomForRow(i * 11.9) * height + t * 0.05 * sp) % (height + 20)) - 10;
+      ctx.globalAlpha = (0.4 + 0.4 * randomForRow(i * 13.3)) * game.snowA;
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 
   function drawRow(ctx, row, t) {
@@ -1118,14 +1405,19 @@
     let frontC;
 
     if (row.type === "road") {
-      topC = row.theme === "desert" ? "#71665b" : row.theme === "ocean" ? "#536b70" : "#5d6b70";
+      topC = row.theme === "desert" ? "#71665b" : row.theme === "antarctic" ? "#5a6f7e" : row.theme === "arctic" ? "#667682" : "#5d6b70";
       frontC = shade(topC, 0.68);
     } else if (row.type === "river" || sea) {
-      topC = sea ? (alt ? "#3fa7c4" : "#45a9c3") : (alt ? "#4a9ab2" : "#4c9bb1");
+      topC = !sea ? (alt ? "#4a9ab2" : "#4c9bb1")
+        : row.theme === "arctic" ? (alt ? "#3a86a6" : "#3f8aa9")
+        : (alt ? "#2f93bd" : "#3598c1");
       frontC = shade(topC, 0.62);
     } else if (row.type === "sand") {
-      topC = row.theme === "ocean" ? (alt ? "#f4d99a" : "#efd392") : (alt ? "#ebc078" : "#e5b96d");
+      topC = alt ? "#ebc078" : "#e5b96d";
       frontC = shade(topC, 0.8);
+    } else if (row.type === "snow") {
+      topC = row.theme === "antarctic" ? (alt ? "#e1f0f9" : "#d8eaf6") : (alt ? "#fbfdff" : "#f1f7fc");
+      frontC = row.theme === "antarctic" ? "#a9c9dc" : "#c4d3e0";
     } else {
       topC = alt ? "#9bd58c" : "#91ce83";
       frontC = "#6fae65";
@@ -1137,9 +1429,19 @@
     if (row.type === "road") {
       flat(ctx, L, R, top + 0.003, z0, z0 + 0.07, "rgba(35,48,48,.34)");
       flat(ctx, L, R, top + 0.003, z1 - 0.07, z1, "rgba(35,48,48,.34)");
-      const dash = row.theme === "desert" ? "rgba(255,226,160,.92)" : "rgba(248,230,177,.9)";
+      const polar = isPolar(row.theme);
+      const dash = row.theme === "desert" ? "rgba(255,226,160,.92)" : polar ? "rgba(240,248,255,.92)" : "rgba(248,230,177,.9)";
       for (let x = Math.floor(L / 1.7) * 1.7; x < R; x += 1.7) {
         flat(ctx, x, x + 0.8, top + 0.004, z - 0.03, z + 0.03, dash);
+      }
+      if (polar || row.theme === "desert") {
+        // 極地路面的積雪、沙漠路面被風吹來的沙。
+        const drift = polar ? "rgba(255,255,255,.62)" : "rgba(236,200,134,.5)";
+        for (let i = 0; i < 5; i += 1) {
+          const dx = L + randomForRow(z * 23 + i * 3.3 + 7) * (R - L);
+          const dz = z0 + 0.06 + randomForRow(z * 11 + i * 5.1 + 3) * 0.6;
+          flat(ctx, dx, dx + 0.5 + randomForRow(z + i) * 0.8, top + 0.005, dz, dz + 0.12 + randomForRow(z * 3 + i) * 0.14, drift);
+        }
       }
       row.cars
         .slice()
@@ -1175,6 +1477,25 @@
         const dz = z0 + 0.08 + randomForRow(z * 13 + i) * 0.8;
         flat(ctx, x, x + 0.14, top + 0.004, dz, dz + 0.1, "rgba(255,249,210,.32)");
       }
+      // 沙丘波紋
+      for (let i = 0; i < 5; i += 1) {
+        const x = L + randomForRow(z * 19 + i * 2.7 + 5) * (R - L);
+        const dz = z0 + 0.12 + randomForRow(z * 7 + i * 4.1 + 2) * 0.7;
+        flat(ctx, x, x + 1.2 + randomForRow(z + i * 9) * 1.4, top + 0.004, dz, dz + 0.035, "rgba(190,138,64,.32)");
+      }
+      drawGroundDetails(ctx, row, top);
+    } else if (row.type === "snow") {
+      for (let i = 0; i < 8; i += 1) {
+        const x = L + randomForRow(z * 29 + i) * (R - L);
+        const dz = z0 + 0.08 + randomForRow(z * 13 + i) * 0.8;
+        flat(ctx, x, x + 0.22, top + 0.004, dz, dz + 0.1, "rgba(255,255,255,.85)");
+      }
+      for (let i = 0; i < 5; i += 1) {
+        const x = L + randomForRow(z * 19 + i * 2.7 + 5) * (R - L);
+        const dz = z0 + 0.12 + randomForRow(z * 7 + i * 4.1 + 2) * 0.7;
+        flat(ctx, x, x + 0.9 + randomForRow(z + i * 9) * 1.2, top + 0.004, dz, dz + 0.04, "rgba(140,180,214,.3)");
+      }
+      drawGroundDetails(ctx, row, top);
     } else {
       ctx.fillStyle = "rgba(55,125,62,.24)";
       for (let i = 0; i < 9; i += 1) {
@@ -1186,7 +1507,7 @@
 
     // 場景裝飾只放在可玩範圍之外，不影響路線判斷。
     const decor = [];
-    const chance = row.type === "sand" && row.theme !== "ocean" ? 0.5 : 0.35;
+    const chance = row.type === "sand" ? 0.38 : row.type === "snow" ? 0.4 : 0.35;
     for (let side = -1; side <= 1; side += 2) {
       for (let i = 0; i < 4; i += 1) {
         if (randomForRow(z * 13.7 + i * 3.1 + side * 5.3 + 101) < chance) {
@@ -1201,10 +1522,6 @@
     }
     decor.sort((a, b) => Math.abs(b.x - view.camX) - Math.abs(a.x - view.camX));
     decor.forEach(item => drawDecor(ctx, row, item, top));
-    if (row.type === "sand" && row.theme === "ocean" && z > 0 && randomForRow(z * 5.9 + 3) > 0.7) {
-      const sx = (randomForRow(z * 3.3 + 8) - 0.5) * 7;
-      drawBox(ctx, sx - 0.12, sx + 0.12, top, top + 0.12, z - 0.1, z + 0.1, "#f2a7b5");
-    }
   }
 
   function getStandHeight(row) {
@@ -1304,6 +1621,8 @@
     if (!playerDrawn) {
       drawPlayer(ctx, timestamp);
     }
+
+    drawSnowfall(ctx, timestamp, width, height);
 
     const danger = Math.max(0, Math.min(1, (game.scroll - game.player.z + 0.2) / 0.7));
     if (danger > 0) {
@@ -1480,7 +1799,7 @@
     }
   }
 
-  // ===== 大廳示範：電腦自動玩目前選擇的冒險主題（沙漠就是沙漠、大海就是大海，畫面與正式遊戲相同） =====
+  // ===== 大廳示範：電腦自動玩目前選擇的冒險主題（沙漠就是沙漠、南極就是南極，畫面與正式遊戲相同） =====
   const lobby = { running: false, raf: 0, reduced: false };
   const DEMO_RESTART_DELAY = 1500;
 

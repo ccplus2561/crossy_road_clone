@@ -619,8 +619,11 @@ body.is-playing .app-shell { padding-bottom: 0; }
 .themes-heading p { margin: 0; color: var(--muted); font-size: 13px; }
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 1100px) {
+  .theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .theme-card {
   min-width: 0;
@@ -651,7 +654,8 @@ body.is-playing .app-shell { padding-bottom: 0; }
 }
 .theme-art-random { background: #f2f0ff; }
 .theme-art-classic { background: #e7f4e3; }
-.theme-art-ocean { background: #e2f4f8; }
+.theme-art-antarctic { background: #e1f0f9; }
+.theme-art-arctic { background: #eaf1fb; }
 .theme-art-desert { background: #fff0d9; }
 .theme-copy { min-width: 0; display: grid; gap: 4px; }
 .theme-copy strong { font-size: 15px; }
