@@ -26,8 +26,6 @@
     desert: { name: "沙漠" }
   };
   const RANDOM_THEME_IDS = ["classic", "ocean", "desert"];
-  // 主題設為「全部隨機」時，大廳背景每次隨機挑一個場景。
-  let lobbyRandomTheme = RANDOM_THEME_IDS[Math.floor(Math.random() * RANDOM_THEME_IDS.length)];
   // 遊戲結束後，先停留這麼久（毫秒）讓玩家看清楚結果，再跳出結算視窗。
   const GAME_OVER_DELAY = 750;
   const END_REASONS = {
@@ -126,11 +124,14 @@
     gameCanvas: $("game-canvas"),
     gameChickSprite: $("game-chick-sprite"),
     themeGrid: $("theme-grid"),
-    lobbyScene: document.querySelector(".lobby-scene"),
+    lobbyCanvas: $("lobby-canvas"),
     resultOverlay: $("result-overlay"),
     pauseButton: $("pause-button")
   };
-  const gameContext = elements.gameCanvas ? elements.gameCanvas.getContext("2d") : null;
+  const mainContext = elements.gameCanvas ? elements.gameCanvas.getContext("2d") : null;
+  const lobbyContext = elements.lobbyCanvas ? elements.lobbyCanvas.getContext("2d") : null;
+  // 大廳示範與正式遊戲共用同一套 3D 繪製程式；繪製時暫時切換 game / gameContext。
+  let gameContext = mainContext;
 
   // 狀態
   function createDefaultState() {
@@ -165,7 +166,7 @@
     }
   };
   let toastTimer = null;
-  const game = {
+  const createGameObject = () => ({
     running: false,
     frame: 0,
     lastFrame: 0,
@@ -184,7 +185,11 @@
     width: 0,
     height: 0,
     pixelRatio: 1
-  };
+  });
+  const mainGame = createGameObject();
+  // 大廳示範：電腦自動遊玩目前選擇的冒險主題，畫面與正式遊戲相同。
+  const demoGame = Object.assign(createGameObject(), { themeId: "random", scrollLead: 0.6, viewShift: 0.5, nextThink: 0 });
+  let game = mainGame;
 
   // 本機儲存
   function getDateKey() {
@@ -459,6 +464,11 @@
       item.classList.toggle("is-active", item.dataset.view === viewName);
     });
 
+    if (viewName === "home") {
+      startLobbyDemo();
+    } else {
+      stopLobbyDemo();
+    }
     if (viewName !== "game") {
       state.lastView = viewName;
     }
@@ -489,9 +499,6 @@
     }
 
     state.selectedTheme = themeId;
-    if (themeId === "random") {
-      lobbyRandomTheme = RANDOM_THEME_IDS[Math.floor(Math.random() * RANDOM_THEME_IDS.length)];
-    }
     saveState();
     renderModes();
     renderHUD();
@@ -656,9 +663,6 @@
 
   // 繪製
   function renderModes() {
-    if (elements.lobbyScene) {
-      elements.lobbyScene.dataset.theme = state.selectedTheme === "random" ? lobbyRandomTheme : state.selectedTheme;
-    }
     elements.modeGrid.querySelectorAll("[data-mode]").forEach(card => {
       const selected = card.dataset.mode === state.selectedMode;
       card.classList.toggle("is-selected", selected);
@@ -732,7 +736,7 @@
   }
 
   function getRowTheme(z) {
-    const selectedTheme = state.sessionTheme || state.selectedTheme || "random";
+    const selectedTheme = game.themeId || state.sessionTheme || state.selectedTheme || "random";
     if (selectedTheme !== "random") {
       return selectedTheme;
     }
@@ -819,7 +823,7 @@
     drawGameScene(performance.now());
   }
 
-  function resetGameBoard() {
+  function initBoardState() {
     game.rows.clear();
     game.player = { x: 0, z: 0, ridingPlatform: null };
     game.vis = { x: 0, y: ROW_TOP.grass, z: 0 };
@@ -833,10 +837,14 @@
     game.themeSeed = Math.floor(Math.random() * 100000);
     game.lastFrame = 0;
     game.lastMove = 0;
-    game.running = true;
     for (let z = -5; z <= FAR_ROWS + 2; z += 1) {
       createGameRow(z);
     }
+  }
+
+  function resetGameBoard() {
+    initBoardState();
+    game.running = true;
     resizeGameCanvas();
     game.frame = window.requestAnimationFrame(gameLoop);
     $("session-score").textContent = "0";
@@ -923,9 +931,9 @@
     view.focal = portrait ? w * 0.95 : Math.min(w * 0.7, h * 1.15);
     const depth = CAM.height * view.sinP + CAM.back * view.cosP;
     const vy = -CAM.height * view.cosP + CAM.back * view.sinP;
-    view.cx = w / 2;
+    view.cx = w * (game.viewShift || 0.5);
     // 讓角色腳下固定落在畫面 playerY 的高度，水平方向由鏡頭跟隨置中。
-    view.cy = h * (portrait ? 0.68 : CAM.playerY) + (vy / depth) * view.focal;
+    view.cy = h * (game.viewY || (portrait ? 0.68 : CAM.playerY)) + (vy / depth) * view.focal;
   }
 
   function project(wx, wy, wz) {
@@ -1385,6 +1393,56 @@
     ctx.restore();
   }
 
+  // 推進世界一格：車輛、漂流木移動、畫面捲動、鏡頭跟隨與碰撞判定（正式遊戲與大廳示範共用）。
+  function stepWorld(delta, scrollSpeed) {
+    for (const row of game.rows.values()) {
+      for (const car of row.cars) {
+        car.x += car.direction * car.speed * delta;
+        if (car.x > CAR_WRAP) car.x = -CAR_WRAP;
+        if (car.x < -CAR_WRAP) car.x = CAR_WRAP;
+      }
+      for (const platform of row.platforms) {
+        platform.x += platform.direction * platform.speed * delta;
+        if (platform.x > LOG_WRAP) platform.x = -LOG_WRAP - platform.width;
+        if (platform.x < -LOG_WRAP - platform.width) platform.x = LOG_WRAP;
+      }
+    }
+    // 畫面會持續自動往前、越走越快；就算角色停下來，畫面也不會停，被追到畫面底部就結束。
+    game.scroll += scrollSpeed * delta;
+    game.scroll = Math.max(game.scroll, game.player.z - 1);
+    if (game.scrollLead !== undefined) {
+      game.scroll = Math.min(game.scroll, game.player.z - game.scrollLead);
+    }
+    game.cameraZ += (game.scroll + 1 - game.cameraZ) * Math.min(1, delta * 9);
+    game.camX += (game.player.x * 0.5 - game.camX) * Math.min(1, delta * 6);
+    game.vis.x += (game.player.x - game.vis.x) * Math.min(1, delta * 22);
+    game.vis.z += (game.player.z - game.vis.z) * Math.min(1, delta * 20);
+    game.vis.y += (getStandHeight(game.rows.get(game.player.z)) - game.vis.y) * Math.min(1, delta * 16);
+    const currentRow = createGameRow(game.player.z);
+    const hitCar = currentRow.cars.find(car => Math.abs(car.x - game.player.x) < car.len * 0.39) || null;
+    let waterFall = false;
+    let drifted = false;
+    if (currentRow.type === "river" || currentRow.type === "water") {
+      let platform = currentRow.platforms.find(item => item.id === game.player.ridingPlatform);
+      if (!platform || Math.abs(platform.x - game.player.x) > platform.width / 2 + 0.32) {
+        platform = currentRow.platforms.find(item => Math.abs(item.x - game.player.x) <= item.width / 2 + 0.32);
+        game.player.ridingPlatform = platform ? platform.id : null;
+      }
+      if (!platform) {
+        waterFall = true;
+      } else {
+        game.player.x += platform.direction * platform.speed * delta;
+        if (game.player.x < -4.45 || game.player.x > 4.45) {
+          waterFall = true;
+          drifted = true;
+        }
+      }
+    } else {
+      game.player.ridingPlatform = null;
+    }
+    return { hitCar, carHit: Boolean(hitCar), waterFall, drifted };
+  }
+
   function gameLoop(timestamp) {
     if (!game.running) {
       return;
@@ -1404,49 +1462,7 @@
     }
 
     if (state.activeSession && !state.isPaused) {
-      for (const row of game.rows.values()) {
-        for (const car of row.cars) {
-          car.x += car.direction * car.speed * delta;
-          if (car.x > CAR_WRAP) car.x = -CAR_WRAP;
-          if (car.x < -CAR_WRAP) car.x = CAR_WRAP;
-        }
-        for (const platform of row.platforms) {
-          platform.x += platform.direction * platform.speed * delta;
-          if (platform.x > LOG_WRAP) platform.x = -LOG_WRAP - platform.width;
-          if (platform.x < -LOG_WRAP - platform.width) platform.x = LOG_WRAP;
-        }
-      }
-      // 畫面會持續自動往前、越走越快；就算角色停下來，畫面也不會停，被追到畫面底部就結束。
-      game.scroll += (SCROLL_BASE_SPEED + Math.min(SCROLL_EXTRA_MAX, game.player.z * 0.01)) * delta;
-      game.scroll = Math.max(game.scroll, game.player.z - 1);
-      game.cameraZ += (game.scroll + 1 - game.cameraZ) * Math.min(1, delta * 9);
-      game.camX += (game.player.x * 0.5 - game.camX) * Math.min(1, delta * 6);
-      game.vis.x += (game.player.x - game.vis.x) * Math.min(1, delta * 22);
-      game.vis.z += (game.player.z - game.vis.z) * Math.min(1, delta * 20);
-      game.vis.y += (getStandHeight(game.rows.get(game.player.z)) - game.vis.y) * Math.min(1, delta * 16);
-      const currentRow = createGameRow(game.player.z);
-      const hitCar = currentRow.cars.find(car => Math.abs(car.x - game.player.x) < car.len * 0.39) || null;
-      const carHit = Boolean(hitCar);
-      let waterFall = false;
-      let drifted = false;
-      if (currentRow.type === "river" || currentRow.type === "water") {
-        let platform = currentRow.platforms.find(item => item.id === game.player.ridingPlatform);
-        if (!platform || Math.abs(platform.x - game.player.x) > platform.width / 2 + 0.32) {
-          platform = currentRow.platforms.find(item => Math.abs(item.x - game.player.x) <= item.width / 2 + 0.32);
-          game.player.ridingPlatform = platform ? platform.id : null;
-        }
-        if (!platform) {
-          waterFall = true;
-        } else {
-          game.player.x += platform.direction * platform.speed * delta;
-          if (game.player.x < -4.45 || game.player.x > 4.45) {
-            waterFall = true;
-            drifted = true;
-          }
-        }
-      } else {
-        game.player.ridingPlatform = null;
-      }
+      const { hitCar, carHit, waterFall, drifted } = stepWorld(delta, SCROLL_BASE_SPEED + Math.min(SCROLL_EXTRA_MAX, game.player.z * 0.01));
       const tooSlow = game.scroll - game.player.z > SLOW_LIMIT;
       if (carHit || waterFall || tooSlow) {
         game.hitCar = hitCar;
@@ -1461,6 +1477,244 @@
     drawGameScene(timestamp);
     if (game.running) {
       game.frame = window.requestAnimationFrame(gameLoop);
+    }
+  }
+
+  // ===== 大廳示範：電腦自動玩目前選擇的冒險主題（沙漠就是沙漠、大海就是大海，畫面與正式遊戲相同） =====
+  const lobby = { running: false, raf: 0, reduced: false };
+  const DEMO_RESTART_DELAY = 1500;
+
+  function withDemo(fn) {
+    const prevGame = game;
+    const prevContext = gameContext;
+    game = demoGame;
+    gameContext = lobbyContext;
+    try {
+      return fn();
+    } finally {
+      game = prevGame;
+      gameContext = prevContext;
+    }
+  }
+
+  function resizeLobbyCanvas() {
+    if (!elements.lobbyCanvas || !lobbyContext) {
+      return false;
+    }
+    const rect = elements.lobbyCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      return false;
+    }
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(rect.width * ratio);
+    const h = Math.round(rect.height * ratio);
+    if (elements.lobbyCanvas.width !== w || elements.lobbyCanvas.height !== h || demoGame.width !== rect.width) {
+      elements.lobbyCanvas.width = w;
+      elements.lobbyCanvas.height = h;
+    }
+    demoGame.width = rect.width;
+    demoGame.height = rect.height;
+    demoGame.pixelRatio = ratio;
+    // 電腦版左側有文字面板，小雞往右偏一點，避免被遮住。
+    demoGame.viewShift = rect.width > 900 && rect.width > rect.height ? 0.64 : 0.5;
+    // 手機直式：底部有文字面板，小雞往上移到畫面上半部。
+    demoGame.viewY = rect.height > rect.width * 1.1 ? 0.36 : 0;
+    lobbyContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return true;
+  }
+
+  function resetDemoBoard() {
+    withDemo(() => {
+      demoGame.themeId = state.selectedTheme;
+      initBoardState();
+      demoGame.running = true;
+      demoGame.nextThink = 0;
+    });
+  }
+
+  function demoWrap(x) {
+    if (x > CAR_WRAP) return x - CAR_WRAP * 2;
+    if (x < -CAR_WRAP) return x + CAR_WRAP * 2;
+    return x;
+  }
+
+  // 這排馬路在接下來 [from, to] 秒內，x 位置附近是否都沒有車經過。
+  function demoRoadClear(row, x, from, to, margin) {
+    for (const car of row.cars) {
+      for (let t = from; t <= to; t += 0.08) {
+        const cx = demoWrap(car.x + car.direction * car.speed * t);
+        if (Math.abs(cx - x) < car.len * 0.39 + margin) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function demoHop(ts, dx, forward) {
+    const p = demoGame.player;
+    p.x = Math.max(-4, Math.min(4, p.x + dx));
+    if (forward) {
+      p.z += 1;
+      p.ridingPlatform = null;
+      createGameRow(p.z + FAR_ROWS);
+    }
+    p.hopAt = ts;
+  }
+
+  // 簡單的自動玩家：看車流空檔再往前跳、河上找漂流木踩，偶爾失手，失手後自動重來。
+  function demoThink(ts) {
+    const p = demoGame.player;
+    const row = createGameRow(p.z);
+    const next = createGameRow(p.z + 1);
+    const onWater = row.type === "river" || row.type === "water";
+    const pace = (min, range) => { demoGame.nextThink = ts + min + Math.random() * range; };
+
+    if (row.type === "road" && !demoRoadClear(row, p.x, 0, 0.4, 0.4)) {
+      // 車子快到了：能往前就往前，不行就側移閃開。
+      if (next.type !== "road" || demoRoadClear(next, p.x, 0.05, 0.6, 0.35)) {
+        demoHop(ts, 0, true);
+      } else {
+        const side = [-1, 1].find(d => Math.abs(p.x + d) <= 4 && demoRoadClear(row, p.x + d, 0, 0.6, 0.4));
+        demoHop(ts, side || 0, !side);
+      }
+      pace(140, 80);
+      return;
+    }
+
+    if (next.type === "road") {
+      // 偶爾沒看清楚就衝，讓示範有真人玩的感覺。
+      if (demoRoadClear(next, p.x, 0.05, 0.9, 0.4) || Math.random() < 0.02) {
+        demoHop(ts, 0, true);
+        pace(240, 200);
+      } else {
+        pace(90, 90);
+      }
+      return;
+    }
+
+    if (next.type === "river" || next.type === "water") {
+      let best = null;
+      let bestD = 0;
+      for (const pl of next.platforms) {
+        const px = pl.x + pl.direction * pl.speed * 0.1;
+        if (Math.abs(px) > 4.2) continue;
+        const d = px - p.x;
+        if (!best || Math.abs(d) < Math.abs(bestD)) {
+          best = pl;
+          bestD = d;
+        }
+      }
+      if (best && Math.abs(bestD) <= best.width / 2 - 0.22) {
+        demoHop(ts, 0, true);
+        pace(210, 120);
+        return;
+      }
+      if (best && Math.abs(bestD) > 0.9) {
+        const dx = Math.sign(bestD);
+        let canSide = !onWater;
+        if (onWater) {
+          const cur = row.platforms.find(item => item.id === p.ridingPlatform);
+          canSide = Boolean(cur) && Math.abs(cur.x - (p.x + dx)) <= cur.width / 2 - 0.2;
+        }
+        if (canSide) {
+          demoHop(ts, dx, false);
+        }
+      }
+      pace(90, 80);
+      return;
+    }
+
+    // 草地、沙地沒有危險：往前走，偶爾往中間或旁邊挪一下。
+    const roll = Math.random();
+    if (onWater && Math.abs(p.x) > 3.6) {
+      demoHop(ts, 0, true);
+    } else if (!onWater && roll < 0.16 && Math.abs(p.x) < 3) {
+      demoHop(ts, roll < 0.08 ? -1 : 1, false);
+    } else if (!onWater && Math.abs(p.x) > 2.6 && roll < 0.5) {
+      demoHop(ts, -Math.sign(p.x), false);
+    } else {
+      demoHop(ts, 0, true);
+    }
+    pace(150, 170);
+  }
+
+  function demoUpdate(ts, delta) {
+    if (demoGame.over) {
+      if (ts - demoGame.overAt > GAME_OVER_DELAY + DEMO_RESTART_DELAY) {
+        resetDemoBoard();
+      }
+      return;
+    }
+    const result = stepWorld(delta, 0.35);
+    if (result.carHit || result.waterFall) {
+      demoGame.hitCar = result.hitCar;
+      demoGame.endReason = result.carHit ? "car" : result.drifted ? "drift" : "water";
+      demoGame.over = true;
+      demoGame.overAt = ts;
+      return;
+    }
+    for (const z of demoGame.rows.keys()) {
+      if (z < demoGame.player.z - 5) demoGame.rows.delete(z);
+    }
+    if (ts >= demoGame.nextThink) {
+      demoThink(ts);
+    }
+  }
+
+  function lobbyLoop(ts) {
+    if (!lobby.running) {
+      return;
+    }
+    lobby.raf = window.requestAnimationFrame(lobbyLoop);
+    if (!demoGame.width && !resizeLobbyCanvas()) {
+      return;
+    }
+    const delta = demoGame.lastFrame ? Math.min((ts - demoGame.lastFrame) / 1000, 0.045) : 0;
+    demoGame.lastFrame = ts;
+    withDemo(() => {
+      demoUpdate(ts, delta);
+      drawGameScene(ts);
+    });
+  }
+
+  function stopLobbyDemo() {
+    lobby.running = false;
+    if (lobby.raf) {
+      window.cancelAnimationFrame(lobby.raf);
+      lobby.raf = 0;
+    }
+  }
+
+  function startLobbyDemo() {
+    if (!lobbyContext) {
+      return;
+    }
+    stopLobbyDemo();
+    resizeLobbyCanvas();
+    if (!demoGame.rows.size || demoGame.themeId !== state.selectedTheme || demoGame.over) {
+      resetDemoBoard();
+    }
+    demoGame.lastFrame = 0;
+    lobby.reduced = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (lobby.reduced) {
+      // 偏好減少動態：只顯示一張靜態畫面。
+      if (demoGame.width) {
+        withDemo(() => drawGameScene(performance.now()));
+      }
+      return;
+    }
+    lobby.running = true;
+    lobby.raf = window.requestAnimationFrame(lobbyLoop);
+  }
+
+  function handleVisibilityChange() {
+    const homeView = $("view-home");
+    const onHome = homeView && !homeView.hidden;
+    if (document.hidden) {
+      stopLobbyDemo();
+    } else if (onHome && !state.activeSession) {
+      startLobbyDemo();
     }
   }
 
@@ -1579,6 +1833,7 @@
 
   function handlePageHide() {
     stopGameBoard();
+    stopLobbyDemo();
     submitScore(state.sessionScore);
     if (typeof hub.unsubscribe === "function") {
       try {
@@ -1606,7 +1861,13 @@
         movePlayer(0, true);
       });
     }
-    window.addEventListener("resize", resizeGameCanvas);
+    window.addEventListener("resize", () => {
+      resizeGameCanvas();
+      if (resizeLobbyCanvas() && !lobby.running && lobby.reduced) {
+        withDemo(() => drawGameScene(performance.now()));
+      }
+    });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("pagehide", handlePageHide);
   }
 
