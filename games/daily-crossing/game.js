@@ -191,7 +191,7 @@
   });
   const mainGame = createGameObject();
   // 大廳示範：電腦自動遊玩目前選擇的冒險主題，畫面與正式遊戲相同。
-  const demoGame = Object.assign(createGameObject(), { themeId: "random", scrollLead: 0.6, viewShift: 0.5, nextThink: 0 });
+  const demoGame = Object.assign(createGameObject(), { demoView: true, themeId: "random", scrollLead: 0.6, viewShift: 0.5, nextThink: 0 });
   let game = mainGame;
 
   // 本機儲存
@@ -804,19 +804,21 @@
 
     if (type === "road") {
       const direction = randomForRow(z + 3) > 0.5 ? 1 : -1;
-      row.cars.push(makeCar(z, 7, direction, direction > 0 ? -9 : 9, theme));
+      row.cars.push(makeCar(z, 7, direction, direction > 0 ? -15 : 15, theme));
+      row.cars.push(makeCar(z, 11, direction, direction > 0 ? 1 : -1, theme));
       if (randomForRow(z + 15) > 0.48) {
-        row.cars.push(makeCar(z, 23, -direction, -direction > 0 ? -9.4 : 9.4, theme));
+        row.cars.push(makeCar(z, 23, -direction, -direction > 0 ? -15.4 : 15.4, theme));
+        row.cars.push(makeCar(z, 29, -direction, -direction > 0 ? 0.6 : -0.6, theme));
       }
     }
 
     if (type === "pave") {
       // 人行道上的行人與小狗：只是散步的風景，不會傷害玩家。
       const kinds = ["adult", "adult", "kid", "umbrella", "dog", "adult"];
-      const count = Math.floor(randomForRow(z + 71) * 3.4);
+      const count = Math.floor(randomForRow(z + 71) * 6);
       for (let i = 0; i < count; i += 1) {
         row.walkers.push({
-          x: (randomForRow(z + i * 7 + 73) - 0.5) * 9,
+          x: (randomForRow(z + i * 7 + 73) - 0.5) * 20,
           dz: (randomForRow(z + i * 5 + 79) - 0.5) * 0.36,
           direction: randomForRow(z + i * 3 + 83) > 0.5 ? 1 : -1,
           speed: 0.22 + randomForRow(z + i * 11 + 89) * 0.32,
@@ -829,7 +831,7 @@
 
     if (type === "river" || type === "water") {
       const direction = randomForRow(z + 39) > 0.5 ? 1 : -1;
-      const count = 4;
+      const count = 7;
       for (let i = 0; i < count; i += 1) {
         // 南北極的海面上，浮冰之外也會有船隻可以搭。
         const boat = theme === "polar" && randomForRow(z + i + 63) < 0.45;
@@ -911,7 +913,7 @@
       return;
     }
 
-    const nextX = Math.max(-4, Math.min(4, game.player.x + dx));
+    const nextX = Math.max(-X_LIMIT, Math.min(X_LIMIT, game.player.x + dx));
     if (nextX === game.player.x && !forward) {
       return;
     }
@@ -930,14 +932,17 @@
 
   // ===== 3D 透視繪製：以斜俯視鏡頭投影方塊世界，鏡頭左右跟隨角色讓角色維持在畫面中央 =====
   const TAU = Math.PI * 2;
-  const CAM = { height: 6.5, back: 4.2, pitch: (48 * Math.PI) / 180, playerY: 0.66 };
-  const FAR_ROWS = 24;
+  // 左右可移動的範圍（±X_LIMIT 格）。
+  const X_LIMIT = 10;
+  const DEMO_LIMIT = 4;
+  const CAM = { height: 8.4, back: 5, pitch: (52 * Math.PI) / 180, playerY: 0.66 };
+  const FAR_ROWS = 28;
   // 畫面自動前進的速度（排/秒）。停下來約 2.5 秒內就會被追上，之後隨距離加快。
-  const SCROLL_BASE_SPEED = 0.55;
-  const SCROLL_EXTRA_MAX = 0.5;
+  const SCROLL_BASE_SPEED = 0.36;
+  const SCROLL_EXTRA_MAX = 0.3;
   const SLOW_LIMIT = 0.5;
-  const CAR_WRAP = 10.5;
-  const LOG_WRAP = 9.5;
+  const CAR_WRAP = 16.5;
+  const LOG_WRAP = 16;
   const ROW_TOP = { grass: 0.2, sand: 0.2, snow: 0.2, pave: 0.2, road: 0.04, river: -0.1, water: -0.1 };
   const BASE_Y = -0.6;
   const view = { cx: 0, cy: 0, focal: 1, camX: 0, camZ: 0, sinP: Math.sin(CAM.pitch), cosP: Math.cos(CAM.pitch) };
@@ -969,7 +974,7 @@
     const h = game.height;
     const portrait = h > w * 1.1;
     // 直式手機畫面改用更俯視的角度，避免天空佔太多空間。
-    const pitch = portrait ? (62 * Math.PI) / 180 : CAM.pitch;
+    const pitch = portrait ? (66 * Math.PI) / 180 : CAM.pitch;
     view.sinP = Math.sin(pitch);
     view.cosP = Math.cos(pitch);
     view.focal = portrait ? w * 0.95 : Math.min(w * 0.7, h * 1.15);
@@ -1629,11 +1634,11 @@
     const z = row.z;
     const desert = row.theme === "desert";
     const city = row.theme === "city";
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       if (randomForRow(z * 17.3 + i * 5.9 + 201) < 0.42) {
         continue;
       }
-      const x = (randomForRow(z * 9.1 + i * 3.7 + 77) - 0.5) * 8.6;
+      const x = (randomForRow(z * 9.1 + i * 3.7 + 77) - 0.5) * 20;
       const dz = z - 0.32 + randomForRow(z * 4.3 + i * 2.9 + 31) * 0.6;
       const pick = randomForRow(z * 6.7 + i * 8.3 + 9);
       if (desert) {
@@ -1707,6 +1712,8 @@
   function drawRowDecor(ctx, row, top) {
     const z = row.z;
     const decor = [];
+    // 可玩範圍變寬了，裝飾放在範圍外；大廳示範的活動範圍較窄，裝飾維持靠近中間。
+    const decorStart = game.demoView ? 4.9 : X_LIMIT + 0.9;
     const chance = row.theme === "city" ? (row.type === "road" ? 0.5 : 0.2)
       : row.type === "sand" ? 0.38 : row.type === "snow" ? 0.4 : 0.35;
     for (let side = -1; side <= 1; side += 2) {
@@ -1716,7 +1723,7 @@
         }
         decor.push({
           zo: row.theme === "city" && row.type === "road" ? 0.34 : 0,
-          x: side * (4.9 + i * 2 + randomForRow(z * 7.3 + i + side * 9.1) * 0.6),
+          x: side * (decorStart + i * 2 + randomForRow(z * 7.3 + i + side * 9.1) * 0.6),
           r: randomForRow(z * 3.9 + i * 7.7 + side * 2.3 + 55),
           s: 0.85 + randomForRow(z * 2.1 + i * 5.3 + side * 4.1 + 17) * 0.45
         });
@@ -2066,8 +2073,8 @@
       }
       for (const walker of row.walkers) {
         walker.x += walker.direction * walker.speed * delta;
-        if (walker.x > 5.2) { walker.x = 5.2; walker.direction = -1; }
-        if (walker.x < -5.2) { walker.x = -5.2; walker.direction = 1; }
+        if (walker.x > X_LIMIT + 0.2) { walker.x = X_LIMIT + 0.2; walker.direction = -1; }
+        if (walker.x < -X_LIMIT - 0.2) { walker.x = -X_LIMIT - 0.2; walker.direction = 1; }
       }
       for (const platform of row.platforms) {
         platform.x += platform.direction * platform.speed * delta;
@@ -2082,7 +2089,7 @@
       game.scroll = Math.min(game.scroll, game.player.z - game.scrollLead);
     }
     game.cameraZ += (game.scroll + 1 - game.cameraZ) * Math.min(1, delta * 9);
-    game.camX += (game.player.x * 0.5 - game.camX) * Math.min(1, delta * 6);
+    game.camX += (game.player.x * 0.8 - game.camX) * Math.min(1, delta * 6);
     game.vis.x += (game.player.x - game.vis.x) * Math.min(1, delta * 22);
     game.vis.z += (game.player.z - game.vis.z) * Math.min(1, delta * 20);
     game.vis.y += (getStandHeight(game.rows.get(game.player.z)) - game.vis.y) * Math.min(1, delta * 16);
@@ -2100,7 +2107,7 @@
         waterFall = true;
       } else {
         game.player.x += platform.direction * platform.speed * delta;
-        if (game.player.x < -4.45 || game.player.x > 4.45) {
+        if (game.player.x < -X_LIMIT - 0.45 || game.player.x > X_LIMIT + 0.45) {
           waterFall = true;
           drifted = true;
         }
@@ -2130,7 +2137,7 @@
     }
 
     if (state.activeSession && !state.isPaused) {
-      const { hitCar, carHit, waterFall, drifted } = stepWorld(delta, SCROLL_BASE_SPEED + Math.min(SCROLL_EXTRA_MAX, game.player.z * 0.01));
+      const { hitCar, carHit, waterFall, drifted } = stepWorld(delta, SCROLL_BASE_SPEED + Math.min(SCROLL_EXTRA_MAX, game.player.z * 0.006));
       const tooSlow = game.scroll - game.player.z > SLOW_LIMIT;
       if (carHit || waterFall || tooSlow) {
         game.hitCar = hitCar;
@@ -2221,7 +2228,7 @@
 
   function demoHop(ts, dx, forward) {
     const p = demoGame.player;
-    p.x = Math.max(-4, Math.min(4, p.x + dx));
+    p.x = Math.max(-DEMO_LIMIT, Math.min(DEMO_LIMIT, p.x + dx));
     if (forward) {
       p.z += 1;
       p.ridingPlatform = null;
@@ -2243,7 +2250,7 @@
       if (next.type !== "road" || demoRoadClear(next, p.x, 0.05, 0.6, 0.35)) {
         demoHop(ts, 0, true);
       } else {
-        const side = [-1, 1].find(d => Math.abs(p.x + d) <= 4 && demoRoadClear(row, p.x + d, 0, 0.6, 0.4));
+        const side = [-1, 1].find(d => Math.abs(p.x + d) <= DEMO_LIMIT && demoRoadClear(row, p.x + d, 0, 0.6, 0.4));
         demoHop(ts, side || 0, !side);
       }
       pace(140, 80);
