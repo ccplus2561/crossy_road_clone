@@ -26,6 +26,8 @@
     desert: { name: "沙漠" }
   };
   const RANDOM_THEME_IDS = ["classic", "ocean", "desert"];
+  // 主題設為「全部隨機」時，大廳背景每次隨機挑一個場景。
+  let lobbyRandomTheme = RANDOM_THEME_IDS[Math.floor(Math.random() * RANDOM_THEME_IDS.length)];
   // 遊戲結束後，先停留這麼久（毫秒）讓玩家看清楚結果，再跳出結算視窗。
   const GAME_OVER_DELAY = 750;
   const END_REASONS = {
@@ -124,6 +126,7 @@
     gameCanvas: $("game-canvas"),
     gameChickSprite: $("game-chick-sprite"),
     themeGrid: $("theme-grid"),
+    lobbyScene: document.querySelector(".lobby-scene"),
     resultOverlay: $("result-overlay"),
     pauseButton: $("pause-button")
   };
@@ -486,6 +489,9 @@
     }
 
     state.selectedTheme = themeId;
+    if (themeId === "random") {
+      lobbyRandomTheme = RANDOM_THEME_IDS[Math.floor(Math.random() * RANDOM_THEME_IDS.length)];
+    }
     saveState();
     renderModes();
     renderHUD();
@@ -650,6 +656,9 @@
 
   // 繪製
   function renderModes() {
+    if (elements.lobbyScene) {
+      elements.lobbyScene.dataset.theme = state.selectedTheme === "random" ? lobbyRandomTheme : state.selectedTheme;
+    }
     elements.modeGrid.querySelectorAll("[data-mode]").forEach(card => {
       const selected = card.dataset.mode === state.selectedMode;
       card.classList.toggle("is-selected", selected);

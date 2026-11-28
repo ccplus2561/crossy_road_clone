@@ -46,14 +46,14 @@
           </section>
 
           <section class="hero-art" aria-label="大廳背景動畫">
-            <div class="lobby-scene" aria-hidden="true">
+            <div class="lobby-scene" data-theme="classic" aria-hidden="true">
               <div class="ls-sun"><i class="ls-rays"></i><b></b></div>
               <i class="ls-twinkle t1"></i><i class="ls-twinkle t2"></i><i class="ls-twinkle t3"></i><i class="ls-twinkle t4"></i>
               <div class="ls-cloud c1"></div><div class="ls-cloud c2"></div><div class="ls-cloud c3"></div><div class="ls-cloud c4"></div>
-              <svg class="ls-birds b1" viewBox="0 0 60 24"><path d="M2 14 Q10 2 18 12 Q26 2 34 14" /><path d="M36 8 Q42 0 48 7 Q54 0 58 9" /></svg>
-              <svg class="ls-birds b2" viewBox="0 0 60 24"><path d="M2 14 Q10 2 18 12 Q26 2 34 14" /></svg>
-              <svg class="ls-mountains" viewBox="0 0 1440 260" preserveAspectRatio="none"><path d="M0 260 L0 170 L150 80 L290 175 L430 100 L600 190 L760 70 L930 185 L1090 95 L1250 175 L1340 120 L1440 170 L1440 260 Z" /></svg>
-              <div class="ls-balloon">
+              <svg class="ls-birds th-sky b1" viewBox="0 0 60 24"><path d="M2 14 Q10 2 18 12 Q26 2 34 14" /><path d="M36 8 Q42 0 48 7 Q54 0 58 9" /></svg>
+              <svg class="ls-birds th-sky b2" viewBox="0 0 60 24"><path d="M2 14 Q10 2 18 12 Q26 2 34 14" /></svg>
+              <svg class="ls-mountains th-classic" viewBox="0 0 1440 260" preserveAspectRatio="none"><path d="M0 260 L0 170 L150 80 L290 175 L430 100 L600 190 L760 70 L930 185 L1090 95 L1250 175 L1340 120 L1440 170 L1440 260 Z" /></svg>
+              <div class="ls-balloon th-classic">
                 <svg viewBox="0 0 200 270">
                   <path class="bl-body" d="M100 6 C40 6 6 50 6 96 C6 140 46 172 80 190 L120 190 C154 172 194 140 194 96 C194 50 160 6 100 6 Z"/>
                   <path class="bl-stripe-a" d="M100 6 C70 20 56 56 56 96 C56 140 72 172 84 190 L116 190 C128 172 144 140 144 96 C144 56 130 20 100 6 Z"/>
@@ -71,13 +71,26 @@
                   </g>
                 </svg>
               </div>
-              <div class="ls-balloon far"><svg viewBox="0 0 100 140"><ellipse cx="50" cy="48" rx="40" ry="44" fill="#8bc8dd"/><path d="M50 4 C34 20 30 60 40 92 L60 92 C70 60 66 20 50 4Z" fill="#ffffff" opacity=".7"/><path d="M40 92 L44 112 M60 92 L56 112" stroke="#8a7458" stroke-width="2" fill="none"/><rect x="38" y="112" width="24" height="16" rx="4" fill="#b88a58"/></svg></div>
-              <svg class="ls-hills hills-back" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 150 C120 100 260 90 380 140 S640 200 760 150 S1060 80 1180 130 S1380 160 1440 130 V300 H0 Z" /></svg>
-              <div class="ls-windmill"><i class="wm-tower"></i><i class="wm-roof"></i><span class="wm-blades"><b></b><b></b><b></b><b></b></span></div>
-              <svg class="ls-hills hills-mid" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 170 C160 110 300 120 440 165 S720 230 880 170 S1180 100 1320 150 S1420 170 1440 160 V300 H0 Z" /></svg>
-              <svg class="ls-hills hills-front" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 190 C140 150 300 150 460 190 S760 240 940 190 S1260 140 1440 190 V300 H0 Z" /></svg>
-              <div class="ls-flowers"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i></div>
-              <i class="ls-petal p1"></i><i class="ls-petal p2"></i><i class="ls-petal p3"></i><i class="ls-petal p4"></i><i class="ls-petal p5"></i><i class="ls-petal p6"></i>
+              <div class="ls-balloon far th-classic"><svg viewBox="0 0 100 140"><ellipse cx="50" cy="48" rx="40" ry="44" fill="#8bc8dd"/><path d="M50 4 C34 20 30 60 40 92 L60 92 C70 60 66 20 50 4Z" fill="#ffffff" opacity=".7"/><path d="M40 92 L44 112 M60 92 L56 112" stroke="#8a7458" stroke-width="2" fill="none"/><rect x="38" y="112" width="24" height="16" rx="4" fill="#b88a58"/></svg></div>
+              <svg class="ls-hills hills-back th-classic" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 150 C120 100 260 90 380 140 S640 200 760 150 S1060 80 1180 130 S1380 160 1440 130 V300 H0 Z" /></svg>
+              <div class="ls-windmill th-classic"><i class="wm-tower"></i><i class="wm-roof"></i><span class="wm-blades"><b></b><b></b><b></b><b></b></span></div>
+              <svg class="ls-hills hills-mid th-classic" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 170 C160 110 300 120 440 165 S720 230 880 170 S1180 100 1320 150 S1420 170 1440 160 V300 H0 Z" /></svg>
+              <svg class="ls-hills hills-front th-classic" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 190 C140 150 300 150 460 190 S760 240 940 190 S1260 140 1440 190 V300 H0 Z" /></svg>
+              <div class="ls-island th-ocean"><i class="isl-sand"></i><i class="isl-trunk"></i><i class="isl-leaf l1"></i><i class="isl-leaf l2"></i><i class="isl-leaf l3"></i></div>
+              <svg class="ls-sea th-ocean sea-back" viewBox="0 0 1440 200" preserveAspectRatio="none"><path d="M0 60 C90 30 180 30 270 60 S450 90 540 60 S720 30 810 60 S990 90 1080 60 S1260 30 1350 60 S1440 70 1440 70 V200 H0 Z"/></svg>
+              <div class="ls-boat th-ocean"><svg viewBox="0 0 120 130"><path d="M58 8 V84 M58 12 L106 78 H58 Z" fill="#fff" stroke="#d9e6ea" stroke-width="2"/><path d="M54 24 L16 80 H54 Z" fill="#ffd66f"/><path d="M10 88 H110 L96 112 H26 Z" fill="#e0674f"/><path d="M10 88 H110" stroke="#fff" stroke-width="4"/></svg></div>
+              <span class="ls-dolphin th-ocean">🐬</span>
+              <svg class="ls-sea th-ocean sea-mid" viewBox="0 0 1440 200" preserveAspectRatio="none"><path d="M0 70 C90 40 180 40 270 70 S450 100 540 70 S720 40 810 70 S990 100 1080 70 S1260 40 1350 70 S1440 80 1440 80 V200 H0 Z"/></svg>
+              <svg class="ls-sea th-ocean sea-front" viewBox="0 0 1440 200" preserveAspectRatio="none"><path d="M0 80 C90 50 180 50 270 80 S450 110 540 80 S720 50 810 80 S990 110 1080 80 S1260 50 1350 80 S1440 90 1440 90 V200 H0 Z"/></svg>
+              <i class="ls-bubble th-ocean bu1"></i><i class="ls-bubble th-ocean bu2"></i><i class="ls-bubble th-ocean bu3"></i><i class="ls-bubble th-ocean bu4"></i>
+              <i class="ls-pyramid th-desert py1"></i><i class="ls-pyramid th-desert py2"></i>
+              <svg class="ls-dunes th-desert dune-back" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 150 C200 90 380 100 560 150 S900 210 1100 140 S1360 100 1440 130 V300 H0 Z"/></svg>
+              <svg class="ls-dunes th-desert dune-mid" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 170 C180 130 340 140 520 185 S880 230 1060 170 S1330 130 1440 160 V300 H0 Z"/></svg>
+              <i class="ls-tumble th-desert"></i>
+              <div class="ls-cactus th-desert cx1"><i></i><b></b><b></b></div><div class="ls-cactus th-desert cx2"><i></i><b></b><b></b></div>
+              <svg class="ls-dunes th-desert dune-front" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 200 C160 160 320 165 500 200 S860 245 1060 195 S1320 165 1440 195 V300 H0 Z"/></svg>
+              <div class="ls-flowers th-classic"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i></div>
+              <i class="ls-petal th-classic p1"></i><i class="ls-petal th-classic p2"></i><i class="ls-petal th-classic p3"></i><i class="ls-petal th-classic p4"></i><i class="ls-petal th-classic p5"></i><i class="ls-petal th-classic p6"></i>
             </div>
           </section>
         </div>
