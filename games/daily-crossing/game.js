@@ -991,20 +991,21 @@
     if (type === "river" || type === "water") {
       const direction = randomForRow(z + 39) > 0.5 ? 1 : -1;
       const count = 7;
-      // 約三成的水面／岩漿是固定的踏腳石：荷葉、石頭不會漂移，可以安心站著想下一步。
-      const still = z > 0 && randomForRow(z + 301) < 0.3;
+      // 偶爾（約 12%，且不連續）出現固定的踏腳石排：一格一格的荷葉、石頭，不會漂移。
+      const stillRow = k => k > 0 && randomForRow(k + 301) < 0.12;
+      const still = stillRow(z) && !stillRow(z - 1);
       if (still) {
         const pool = STILL_PLATFORMS[theme] || STILL_PLATFORMS.classic;
         let skipped = false;
-        for (let i = 0; i < 9; i += 1) {
-          const skip = !skipped && randomForRow(z + i + 317) < 0.12;
+        for (let i = 0; i < 19; i += 1) {
+          const skip = !skipped && randomForRow(z + i + 317) < 0.25;
           skipped = skip;
           if (skip) continue;
           const sp = pool[Math.floor(randomForRow(z + i + 311) * pool.length)];
           row.platforms.push({
             id: `${z}-${i}`,
-            x: (i - 4) * 2.3 + (randomForRow(z + i + 321) - 0.5) * 0.4,
-            width: sp[1] + randomForRow(z + i + 327) * 0.25,
+            x: (i - 9) + (randomForRow(z + i + 321) - 0.5) * 0.1,
+            width: 1.0 + randomForRow(z + i + 327) * 0.12,
             direction: 1,
             speed: 0,
             kind: sp[0],
@@ -1850,13 +1851,16 @@
     flat(ctx, x0 + 0.06, x1 + 0.06, top + 0.004, z - 0.26, z + 0.38, "rgba(10,40,50,.3)");
     drawBox(ctx, x0, x1, top - 0.04, top + 0.26, z - 0.3, z + 0.3, "#9a8260", { top: "#b79d76", side: "#6f5c42" });
     drawBox(ctx, x0 + 0.12, x1 - 0.12, top + 0.26, top + 0.3, z - 0.22, z + 0.22, "#a68c68", { top: "#c2a77f" });
-    for (let i = 0; i < 4; i += 1) {
-      const rx = x0 + 0.28 + i * 0.2;
-      drawBox(ctx, rx, rx + 0.06, top + 0.3, top + 0.46 - Math.abs(i - 1.5) * 0.05, z - 0.14, z - 0.09, BONE, { top: "#fff8e6" });
+    const narrow = platform.width < 1.4;
+    const ribs = narrow ? 2 : 4;
+    for (let i = 0; i < ribs; i += 1) {
+      const rx = x0 + (narrow ? 0.16 : 0.28) + i * (narrow ? 0.16 : 0.2);
+      drawBox(ctx, rx, rx + 0.05, top + 0.3, top + 0.44 - Math.abs(i - (ribs - 1) / 2) * 0.04, z - 0.14, z - 0.09, BONE, { top: "#fff8e6" });
     }
-    drawBox(ctx, x0 + 0.2, x1 - 0.5, top + 0.3, top + 0.35, z - 0.04, z + 0.04, BONE);
-    drawBox(ctx, x1 - 0.5, x1 - 0.16, top + 0.3, top + 0.44, z - 0.12, z + 0.12, BONE, { top: "#fff8e6" });
-    drawBox(ctx, x1 - 0.36, x1 - 0.3, top + 0.37, top + 0.42, z - 0.125, z - 0.12, "#3a3033");
+    const sk0 = narrow ? x1 - 0.4 : x1 - 0.5;
+    drawBox(ctx, x0 + 0.12, sk0, top + 0.3, top + 0.35, z - 0.04, z + 0.04, BONE);
+    drawBox(ctx, sk0, x1 - (narrow ? 0.1 : 0.16), top + 0.3, top + 0.44, z - 0.12, z + 0.12, BONE, { top: "#fff8e6" });
+    drawBox(ctx, x1 - (narrow ? 0.26 : 0.36), x1 - (narrow ? 0.2 : 0.3), top + 0.37, top + 0.42, z - 0.125, z - 0.12, "#3a3033");
   }
 
   function drawLog(ctx, platform, row, top) {
