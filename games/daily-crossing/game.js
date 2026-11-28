@@ -991,30 +991,6 @@
     if (type === "river" || type === "water") {
       const direction = randomForRow(z + 39) > 0.5 ? 1 : -1;
       const count = 7;
-      // 偶爾（約 12%，且不連續）出現固定的踏腳石排：一格一格的荷葉、石頭，不會漂移。
-      const stillRow = k => k > 0 && randomForRow(k + 301) < 0.12;
-      const still = stillRow(z) && !stillRow(z - 1);
-      if (still) {
-        const pool = STILL_PLATFORMS[theme] || STILL_PLATFORMS.classic;
-        let skipped = false;
-        for (let i = 0; i < 19; i += 1) {
-          const skip = !skipped && randomForRow(z + i + 317) < 0.25;
-          skipped = skip;
-          if (skip) continue;
-          const sp = pool[Math.floor(randomForRow(z + i + 311) * pool.length)];
-          row.platforms.push({
-            id: `${z}-${i}`,
-            x: (i - 9) + (randomForRow(z + i + 321) - 0.5) * 0.1,
-            width: 1.0 + randomForRow(z + i + 327) * 0.12,
-            direction: 1,
-            speed: 0,
-            kind: sp[0],
-            color: ["#d9473f", "#2f6fb3", "#e8943a", "#2f8f83"][Math.floor(randomForRow(z + i + 69) * 4)]
-          });
-        }
-        game.rows.set(z, row);
-        return row;
-      }
       for (let i = 0; i < count; i += 1) {
         // 南北極的海面上，浮冰之外也會有船隻可以搭。
         const boat = theme === "polar" && randomForRow(z + i + 63) < 0.45;
@@ -1033,6 +1009,24 @@
           speed: 0.34 + randomForRow(z + i + 57) * 0.28,
           kind: sp ? sp[0] : theme === "japan" ? "yakata" : theme === "island" ? (banana ? "banana" : "canoe") : boat ? "boat" : "ice",
           color: ["#d9473f", "#2f6fb3", "#e8943a", "#2f8f83"][Math.floor(randomForRow(z + i + 69) * 4)]
+        });
+      }
+      // 偶爾在漂流物之間加入 2～3 個固定的一格荷葉／石頭，分散在左、中、右不同區域。
+      const stillRow = k => k > 0 && randomForRow(k + 301) < 0.22;
+      if (stillRow(z) && !stillRow(z - 1)) {
+        const pool = STILL_PLATFORMS[theme] || STILL_PLATFORMS.classic;
+        const zs = randomForRow(z + 305) < 0.5 ? [-6.5, 0, 6.5] : [-4.5, 4.5];
+        zs.forEach((zx, i) => {
+          const sp = pool[Math.floor(randomForRow(z + i + 311) * pool.length)];
+          row.platforms.push({
+            id: `${z}-s${i}`,
+            x: zx + (randomForRow(z + i + 321) - 0.5) * 3,
+            width: 1.0 + randomForRow(z + i + 327) * 0.12,
+            direction: 1,
+            speed: 0,
+            kind: sp[0],
+            color: ["#d9473f", "#2f6fb3", "#e8943a", "#2f8f83"][Math.floor(randomForRow(z + i + 69) * 4)]
+          });
         });
       }
     }
