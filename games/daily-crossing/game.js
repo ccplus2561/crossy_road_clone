@@ -24,9 +24,10 @@
     classic: { name: "經典（含河川）" },
     polar: { name: "南北極" },
     desert: { name: "沙漠" },
-    city: { name: "都市" }
+    city: { name: "都市" },
+    island: { name: "海島" }
   };
-  const RANDOM_THEME_IDS = ["classic", "polar", "desert", "city"];
+  const RANDOM_THEME_IDS = ["classic", "polar", "desert", "city", "island"];
   const isPolar = theme => theme === "polar";
   // 遊戲結束後，先停留這麼久（毫秒）讓玩家看清楚結果，再跳出結算視窗。
   const GAME_OVER_DELAY = 750;
@@ -794,6 +795,8 @@
       type = z <= 0 ? "grass" : roll < 0.15 ? "river" : (z % 6 === 0 || roll > 0.62 ? "grass" : "road");
     } else if (theme === "polar") {
       type = z <= 0 ? "snow" : roll < 0.27 ? "water" : roll < 0.57 ? "snow" : "road";
+    } else if (theme === "island") {
+      type = z <= 0 ? "sand" : roll < 0.27 ? "water" : roll < 0.6 ? "sand" : "road";
     } else if (theme === "city") {
       type = z <= 0 || z % 5 === 0 || roll < 0.48 ? "pave" : "road";
     } else {
@@ -809,6 +812,23 @@
       if (randomForRow(z + 15) > 0.48) {
         row.cars.push(makeCar(z, 23, -direction, -direction > 0 ? -15.4 : 15.4, theme));
         row.cars.push(makeCar(z, 29, -direction, -direction > 0 ? 0.6 : -0.6, theme));
+      }
+    }
+
+    if (type === "sand" && theme === "island") {
+      // 沙灘上慢慢爬行的螃蟹與海龜：只是風景，不會傷害玩家。
+      const count = Math.floor(randomForRow(z + 111) * 4.2);
+      for (let i = 0; i < count; i += 1) {
+        const crab = randomForRow(z + i * 7 + 113) < 0.65;
+        row.walkers.push({
+          x: (randomForRow(z + i * 7 + 117) - 0.5) * 20,
+          dz: (randomForRow(z + i * 5 + 119) - 0.5) * 0.3,
+          direction: randomForRow(z + i * 3 + 121) > 0.5 ? 1 : -1,
+          speed: crab ? 0.45 + randomForRow(z + i * 11 + 123) * 0.4 : 0.12 + randomForRow(z + i * 11 + 123) * 0.12,
+          kind: crab ? "crab" : "turtle",
+          tone: 0,
+          phase: randomForRow(z + i * 19 + 127) * TAU
+        });
       }
     }
 
@@ -835,13 +855,16 @@
       for (let i = 0; i < count; i += 1) {
         // 南北極的海面上，浮冰之外也會有船隻可以搭。
         const boat = theme === "polar" && randomForRow(z + i + 63) < 0.45;
+        const banana = theme === "island" && randomForRow(z + i + 63) < 0.45;
         row.platforms.push({
           id: `${z}-${i}`,
           x: (i - (count - 1) / 2) * 5.3 + (randomForRow(z + i + 45) - 0.5) * 0.5,
-          width: boat ? 2.3 + randomForRow(z + i + 51) * 0.6 : 1.7 + randomForRow(z + i + 51) * 1.25,
+          width: boat ? 2.3 + randomForRow(z + i + 51) * 0.6
+            : theme === "island" ? (banana ? 2.7 : 2.2) + randomForRow(z + i + 51) * 0.55
+            : 1.7 + randomForRow(z + i + 51) * 1.25,
           direction,
           speed: 0.34 + randomForRow(z + i + 57) * 0.28,
-          kind: boat ? "boat" : "ice",
+          kind: theme === "island" ? (banana ? "banana" : "canoe") : boat ? "boat" : "ice",
           color: ["#d9473f", "#2f6fb3", "#e8943a", "#2f8f83"][Math.floor(randomForRow(z + i + 69) * 4)]
         });
       }
@@ -1102,6 +1125,39 @@
     const sw = Math.sin(phase);
     const bob = Math.abs(sw) * 0.02;
     flat(ctx, x - 0.2, x + 0.22, top + 0.004, z - 0.1, z + 0.16, "rgba(24,32,34,.2)");
+    if (w.kind === "crab") {
+      const c = "#e2503a";
+      const l = sw * 0.03;
+      const cb = (dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
+        drawBox(ctx, x + dx0 * 1.3, x + dx1 * 1.3, top + dy0 * 1.3 + bob, top + dy1 * 1.3 + bob, z + dz0 * 1.3, z + dz1 * 1.3, color, o);
+      for (let n = 0; n < 3; n += 1) {
+        cb(-0.27 + l, -0.16, 0, 0.07, -0.09 + n * 0.07, -0.05 + n * 0.07, shade(c, 0.75));
+        cb(0.16, 0.27 - l, 0, 0.07, -0.09 + n * 0.07, -0.05 + n * 0.07, shade(c, 0.75));
+      }
+      cb(-0.17, 0.17, 0.05, 0.17, -0.1, 0.1, c, { top: shade(c, 1.25) });
+      cb(-0.1, -0.06, 0.17, 0.25, -0.08, -0.04, c);
+      cb(0.06, 0.1, 0.17, 0.25, -0.08, -0.04, c);
+      cb(-0.1, -0.06, 0.22, 0.27, -0.085, -0.075, "#222");
+      cb(0.06, 0.1, 0.22, 0.27, -0.085, -0.075, "#222");
+      cb(-0.3, -0.2, 0.1, 0.2, -0.17, -0.04, c, { top: shade(c, 1.2) });
+      cb(0.2, 0.3, 0.1, 0.2, -0.17, -0.04, c, { top: shade(c, 1.2) });
+      return;
+    }
+    if (w.kind === "turtle") {
+      const d = w.direction;
+      const g = "#4f8f4a";
+      const tb = (dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
+        drawBox(ctx, x + dx0 * 1.4, x + dx1 * 1.4, top + dy0 * 1.4, top + dy1 * 1.4, z + dz0 * 1.4, z + dz1 * 1.4, color, o);
+      const fl = sw * 0.04;
+      tb(-0.16 + fl, -0.06 + fl, 0, 0.07, -0.2, -0.12, "#86a85a");
+      tb(0.06 - fl, 0.16 - fl, 0, 0.07, -0.2, -0.12, "#86a85a");
+      tb(-0.16 - fl, -0.06 - fl, 0, 0.07, 0.1, 0.18, "#86a85a");
+      tb(0.06 + fl, 0.16 + fl, 0, 0.07, 0.1, 0.18, "#86a85a");
+      tb(-0.2, 0.2, 0.06, 0.2, -0.15, 0.15, g, { top: "#6bae5f", side: "#3a6f38" });
+      tb(-0.12, 0.12, 0.2, 0.26, -0.09, 0.09, "#8fc46d");
+      tb(d * 0.2 - 0.06 + (d > 0 ? 0.06 : 0), d * 0.2 + 0.06 + (d > 0 ? 0.06 : 0), 0.08, 0.2, -0.06, 0.06, "#9bb36b");
+      return;
+    }
     if (w.kind === "dog") {
       const dogC = ["#b98a52", "#8a6a45", "#e8e0cf"][w.tone % 3];
       const d = w.direction;
@@ -1127,6 +1183,46 @@
       pb(-0.01, 0.01, 0.6, 0.96, -0.01, 0.01, "#4a4f57");
       pb(-0.34, 0.34, 0.94, 1.02, -0.26, 0.26, shirts[(w.tone + 2) % 6], { top: shade(shirts[(w.tone + 2) % 6], 1.25) });
       pb(-0.2, 0.2, 1.02, 1.08, -0.15, 0.15, shirts[(w.tone + 2) % 6]);
+    }
+  }
+
+  // 海島的獨木舟：木頭船身、兩端翹起，船上有座板和船槳。
+  function drawCanoe(ctx, platform, row, top) {
+    const z = row.z;
+    const x0 = platform.x - platform.width / 2;
+    const x1 = platform.x + platform.width / 2;
+    flat(ctx, x0 + 0.06, x1 + 0.06, top + 0.004, z - 0.26, z + 0.38, "rgba(8,60,70,.3)");
+    drawBox(ctx, x0 + 0.2, x1 - 0.2, top - 0.04, top + 0.28, z - 0.3, z + 0.3, "#b5793f", { top: "#7a4f2a", side: "#8a5a2e" });
+    drawBox(ctx, x0, x0 + 0.2, top - 0.02, top + 0.24, z - 0.2, z + 0.2, "#b5793f", { top: "#7a4f2a", side: "#8a5a2e" });
+    drawBox(ctx, x1 - 0.2, x1, top - 0.02, top + 0.24, z - 0.2, z + 0.2, "#b5793f", { top: "#7a4f2a", side: "#8a5a2e" });
+    drawBox(ctx, x0 - 0.04, x0 + 0.1, top + 0.24, top + 0.4, z - 0.08, z + 0.08, "#d9a066");
+    drawBox(ctx, x1 - 0.1, x1 + 0.04, top + 0.24, top + 0.4, z - 0.08, z + 0.08, "#d9a066");
+    drawBox(ctx, x0 + 0.2, x1 - 0.2, top + 0.15, top + 0.2, z - 0.305, z - 0.3, "#f2e8d0");
+    for (const t of [0.3, 0.7]) {
+      const bx0 = x0 + platform.width * t;
+      drawBox(ctx, bx0 - 0.05, bx0 + 0.05, top + 0.26, top + 0.31, z - 0.3, z + 0.3, "#d9a066");
+    }
+    const px = platform.x + (platform.direction > 0 ? -0.3 : 0.3);
+    drawBox(ctx, px - 0.5, px + 0.35, top + 0.3, top + 0.33, z + 0.06, z + 0.12, "#9b7044");
+    drawBox(ctx, px + 0.35, px + 0.55, top + 0.3, top + 0.34, z + 0.03, z + 0.15, "#e24b4b");
+  }
+
+  // 海島的香蕉船：黃色長條氣墊、紅色把手。
+  function drawBanana(ctx, platform, row, top) {
+    const z = row.z;
+    const x0 = platform.x - platform.width / 2;
+    const x1 = platform.x + platform.width / 2;
+    const d = platform.direction;
+    flat(ctx, x0 + 0.06, x1 + 0.06, top + 0.004, z - 0.26, z + 0.38, "rgba(8,60,70,.3)");
+    drawBox(ctx, x0 + 0.15, x1 - 0.15, top - 0.04, top + 0.3, z - 0.28, z + 0.28, "#f5c518", { top: "#ffe066", side: "#c9a014" });
+    drawBox(ctx, x0, x0 + 0.15, top, top + 0.24, z - 0.2, z + 0.2, "#f5c518", { top: "#ffe066", side: "#c9a014" });
+    drawBox(ctx, x1 - 0.15, x1, top, top + 0.24, z - 0.2, z + 0.2, "#f5c518", { top: "#ffe066", side: "#c9a014" });
+    const bow = d > 0 ? x1 - 0.2 : x0;
+    drawBox(ctx, bow, bow + 0.2, top + 0.24, top + 0.4, z - 0.15, z + 0.15, "#ffd84a", { top: "#fff0a0" });
+    drawBox(ctx, x0 + 0.15, x1 - 0.15, top + 0.1, top + 0.16, z - 0.285, z - 0.28, "#ffffff");
+    for (const n of [-1, 0, 1]) {
+      const cx = platform.x + n * (platform.width / 3.2);
+      drawBox(ctx, cx - 0.07, cx + 0.07, top + 0.3, top + 0.38, z - 0.2, z + 0.2, "#e24b4b");
     }
   }
 
@@ -1159,6 +1255,14 @@
     const z = row.z;
     const x0 = platform.x - platform.width / 2;
     const x1 = platform.x + platform.width / 2;
+    if (platform.kind === "canoe") {
+      drawCanoe(ctx, platform, row, top);
+      return;
+    }
+    if (platform.kind === "banana") {
+      drawBanana(ctx, platform, row, top);
+      return;
+    }
     if (isPolar(row.theme)) {
       if (platform.kind === "boat") {
         drawBoat(ctx, platform, row, top);
@@ -1511,6 +1615,135 @@
       ];
       const list = row.type === "road" ? roadList : fullList;
       list[Math.min(list.length - 1, Math.floor(r * list.length))]();
+    } else if (row.theme === "island") {
+      const frac = v => v - Math.floor(v);
+      const palm = (ox, sc, lean) => {
+        const l = lean * 0.08;
+        bs(ox, sc, -0.09, 0.09, 0, 0.5, -0.09, 0.09, "#a97d49", { side: "#86602f" });
+        bs(ox, sc, -0.08 + l, 0.08 + l, 0.5, 1.0, -0.08, 0.08, "#b98a55", { side: "#86602f" });
+        bs(ox, sc, -0.08 + l * 2, 0.08 + l * 2, 1.0, 1.5, -0.08, 0.08, "#a97d49", { side: "#86602f" });
+        bs(ox, sc, -0.07 + l * 3, 0.07 + l * 3, 1.5, 1.9, -0.07, 0.07, "#b98a55", { side: "#86602f" });
+        const c = l * 3;
+        bs(ox, sc, c - 0.8, c + 0.8, 1.9, 2.0, -0.12, 0.12, "#3f9b5a", { top: "#58b873" });
+        bs(ox, sc, c - 0.12, c + 0.12, 1.9, 2.0, -0.8, 0.8, "#3f9b5a", { top: "#58b873" });
+        bs(ox, sc, c + 0.6, c + 0.9, 1.72, 1.9, -0.1, 0.1, "#348a4e");
+        bs(ox, sc, c - 0.9, c - 0.6, 1.72, 1.9, -0.1, 0.1, "#348a4e");
+        bs(ox, sc, c - 0.1, c + 0.1, 1.72, 1.9, 0.6, 0.9, "#348a4e");
+        bs(ox, sc, c - 0.1, c + 0.1, 1.72, 1.9, -0.9, -0.6, "#348a4e");
+        bs(ox, sc, c - 0.2, c + 0.2, 2.0, 2.12, -0.2, 0.2, "#4caf6a", { top: "#6cc888" });
+        bs(ox, sc, c - 0.14, c - 0.02, 1.76, 1.88, -0.12, 0.0, "#6b4a30");
+        bs(ox, sc, c + 0.02, c + 0.14, 1.74, 1.86, -0.04, 0.08, "#7b5a3c");
+      };
+      const boardColors = ["#ff7aa2", "#4cc9f0", "#ffd23f", "#7bd88f"];
+      const bc = boardColors[Math.floor(frac(r * 37) * 4)];
+      const bc2 = boardColors[(Math.floor(frac(r * 37) * 4) + 2) % 4];
+      const list = [
+        () => palm(0, 1, 1),
+        () => palm(0, 1, -1),
+        () => { palm(-0.35, 0.9, 1); palm(0.4, 0.7, -1); },
+        () => { // 衝浪板
+          bx(-0.3, 0.6, 0, 0.1, -0.2, 0.2, "#e6cf9a", { top: "#f2dfb0", side: "#c9b078" });
+          bx(-0.2, 0.16, 0.08, 1.15, -0.03, 0.03, bc, { top: "#ffffff" });
+          bx(-0.04, 0.04, 0.08, 1.15, -0.04, -0.03, "#ffffff");
+          bx(0.2, 0.52, 0.08, 0.95, -0.03, 0.05, bc2, { top: "#ffffff" });
+          bx(0.32, 0.4, 0.08, 0.95, -0.04, -0.03, "#ffffff");
+        },
+        () => { // 海龜
+          bx(-0.3, 0.3, 0.1, 0.34, -0.4, 0.35, "#4f8f4a", { top: "#6bae5f", side: "#3a6f38" });
+          bx(-0.2, 0.2, 0.34, 0.4, -0.25, 0.2, "#8fc46d", { top: "#a8d884" });
+          bx(-0.1, 0.1, 0.12, 0.3, -0.58, -0.4, "#9bb36b", { top: "#b3c97f" });
+          bx(-0.07, -0.03, 0.24, 0.28, -0.59, -0.58, "#222");
+          bx(0.03, 0.07, 0.24, 0.28, -0.59, -0.58, "#222");
+          bx(-0.5, -0.3, 0.05, 0.14, -0.32, -0.08, "#86a85a");
+          bx(0.3, 0.5, 0.05, 0.14, -0.32, -0.08, "#86a85a");
+          bx(-0.42, -0.3, 0.05, 0.14, 0.15, 0.32, "#86a85a");
+          bx(0.3, 0.42, 0.05, 0.14, 0.15, 0.32, "#86a85a");
+          bx(-0.04, 0.04, 0.12, 0.2, 0.35, 0.5, "#86a85a");
+        },
+        () => { // 螃蟹
+          const c = "#e2503a";
+          for (let n = 0; n < 3; n += 1) {
+            bx(-0.5, -0.3, 0, 0.1, -0.12 + n * 0.12, -0.06 + n * 0.12, shade(c, 0.75));
+            bx(0.3, 0.5, 0, 0.1, -0.12 + n * 0.12, -0.06 + n * 0.12, shade(c, 0.75));
+          }
+          bx(-0.3, 0.3, 0.08, 0.3, -0.18, 0.18, c, { top: shade(c, 1.25) });
+          bx(-0.18, -0.1, 0.3, 0.44, -0.14, -0.08, c);
+          bx(0.1, 0.18, 0.3, 0.44, -0.14, -0.08, c);
+          bx(-0.18, -0.1, 0.4, 0.48, -0.15, -0.13, "#222");
+          bx(0.1, 0.18, 0.4, 0.48, -0.15, -0.13, "#222");
+          bx(-0.56, -0.34, 0.15, 0.36, -0.34, -0.06, c, { top: shade(c, 1.2) });
+          bx(0.34, 0.56, 0.15, 0.36, -0.34, -0.06, c, { top: shade(c, 1.2) });
+          bx(-0.5, -0.4, 0.15, 0.3, -0.4, -0.34, c);
+          bx(0.4, 0.5, 0.15, 0.3, -0.4, -0.34, c);
+        },
+        () => { // 沙灘傘與躺椅
+          const col = frac(r * 29) > 0.5 ? "#e24b4b" : "#2f9fd9";
+          bx(-0.02, 0.02, 0, 1.15, -0.02, 0.02, "#e8e0cf");
+          bx(-0.62, 0.62, 1.05, 1.12, -0.46, 0.46, col, { top: shade(col, 1.2) });
+          bx(-0.44, 0.44, 1.12, 1.2, -0.33, 0.33, "#ffffff", { top: "#ffffff" });
+          bx(-0.2, 0.2, 1.2, 1.28, -0.15, 0.15, col);
+          bx(0.4, 0.95, 0.1, 0.16, -0.2, 0.2, "#4cc9f0", { top: "#8fe0f8" });
+          bx(0.85, 0.95, 0.16, 0.45, -0.2, 0.2, "#4cc9f0", { top: "#8fe0f8" });
+          bx(0.42, 0.48, 0, 0.1, -0.18, 0.18, "#8a949c");
+        },
+        () => { // 沙堡
+          bx(-0.5, 0.5, 0, 0.2, -0.4, 0.4, "#e6cf9a", { top: "#f2dfb0", side: "#c9b078" });
+          bx(-0.3, 0.3, 0.2, 0.45, -0.25, 0.25, "#ecd6a2", { top: "#f6e5bc", side: "#cfb67e" });
+          bx(-0.5, -0.3, 0.2, 0.55, -0.4, -0.2, "#e6cf9a", { top: "#f2dfb0" });
+          bx(0.3, 0.5, 0.2, 0.55, -0.4, -0.2, "#e6cf9a", { top: "#f2dfb0" });
+          bx(-0.01, 0.01, 0.45, 0.85, -0.01, 0.01, "#6b4a30");
+          bx(0.01, 0.22, 0.7, 0.83, -0.01, 0.01, "#e24b4b");
+        },
+        () => { // 茅草小吧台
+          bx(-0.46, -0.4, 0, 0.55, -0.36, -0.3, "#8a5a2e");
+          bx(0.4, 0.46, 0, 0.55, -0.36, -0.3, "#8a5a2e");
+          bx(-0.4, 0.4, 0, 0.32, -0.3, 0.0, "#8a5a2e", { top: "#b88a58", side: "#6b4520" });
+          bx(-0.55, 0.55, 0.55, 0.7, -0.45, 0.4, "#c9a14a", { top: "#d9b860", side: "#9a7a30" });
+          bx(-0.4, 0.4, 0.7, 0.88, -0.32, 0.3, "#c9a14a", { top: "#e0c070", side: "#9a7a30" });
+          bx(-0.22, 0.22, 0.88, 1.04, -0.18, 0.18, "#d9b860", { top: "#ecd080" });
+          bx(-0.2, 0.2, 0.38, 0.5, -0.305, -0.3, "#ff7aa2");
+        },
+        () => { // 岸上的獨木舟
+          bx(-0.6, 0.6, 0, 0.2, -0.2, 0.2, "#b5793f", { top: "#7a4f2a", side: "#8a5a2e" });
+          bx(-0.72, -0.58, 0.1, 0.3, -0.08, 0.08, "#d9a066");
+          bx(0.58, 0.72, 0.1, 0.3, -0.08, 0.08, "#d9a066");
+          bx(0.78, 0.82, 0, 0.95, 0.1, 0.14, "#9b7044");
+          bx(0.74, 0.86, 0.75, 1.0, 0.1, 0.14, "#e24b4b");
+        },
+        () => { // 燈塔
+          bx(-0.3, 0.3, 0, 0.3, -0.3, 0.3, "#8a949c", { top: "#a4aeb6" });
+          bx(-0.22, 0.22, 0.3, 1.2, -0.22, 0.22, "#f6f8fa", { top: "#ffffff", side: "#cfd8de" });
+          bx(-0.235, 0.235, 0.55, 0.8, -0.235, 0.235, "#e24b4b", { side: "#b8332d" });
+          bx(-0.3, 0.3, 1.2, 1.28, -0.3, 0.3, "#3d4650");
+          bx(-0.14, 0.14, 1.28, 1.5, -0.14, 0.14, "#fff3b0", { top: "#fff8d0" });
+          bx(-0.2, 0.2, 1.5, 1.6, -0.2, 0.2, "#e24b4b");
+        },
+        () => { // 貝殼與海星
+          bx(-0.28, 0.2, 0, 0.05, -0.08, 0.08, "#f08a3c");
+          bx(-0.06, 0.06, 0, 0.05, -0.3, 0.3, "#f08a3c");
+          bx(-0.04, 0.04, 0.05, 0.08, -0.04, 0.04, "#ffb066");
+          bx(0.3, 0.46, 0, 0.12, 0.1, 0.26, "#f5d6e0", { top: "#ffffff" });
+          bx(-0.5, -0.36, 0, 0.1, -0.2, -0.06, "#ffffff", { top: "#ffffff" });
+        },
+        () => { // 扶桑花叢
+          bx(-0.36, 0.36, 0, 0.3, -0.3, 0.3, "#3f9b5a");
+          bx(-0.22, 0.22, 0.3, 0.46, -0.2, 0.2, "#4caf6a");
+          bx(0.1, 0.2, 0.46, 0.54, -0.05, 0.05, "#ff5c8a");
+          bx(-0.2, -0.1, 0.38, 0.46, 0.1, 0.2, "#ffd54a");
+          bx(0.2, 0.3, 0.3, 0.38, 0.12, 0.2, "#ff5c8a");
+          bx(-0.3, -0.2, 0.3, 0.38, -0.32, -0.3, "#ff5c8a");
+        },
+        () => { // 海灘巾與海灘球
+          flat(ctx, x - 0.55 * k, x + 0.45 * k, top + 0.006, z - 0.3 * k, z + 0.3 * k, frac(r * 19) > 0.5 ? "#ff7aa2" : "#4cc9f0");
+          for (let n = -2; n <= 2; n += 1) {
+            flat(ctx, x + (n * 0.2 - 0.04) * k, x + (n * 0.2 + 0.04) * k, top + 0.008, z - 0.3 * k, z + 0.3 * k, "rgba(255,255,255,.8)");
+          }
+          bx(0.55, 0.8, 0, 0.25, -0.12, 0.13, "#ffffff", { top: "#ffffff" });
+          bx(0.55, 0.8, 0.1, 0.18, -0.125, 0.135, "#e24b4b");
+          bx(0.55, 0.8, 0.18, 0.25, -0.125, 0.135, "#2f9fd9");
+        }
+      ];
+      list[Math.min(list.length - 1, Math.floor(r * list.length))]();
     } else {
       const list = [
         () => { // 高仙人掌
@@ -1634,6 +1867,7 @@
     const z = row.z;
     const desert = row.theme === "desert";
     const city = row.theme === "city";
+    const island = row.theme === "island";
     for (let i = 0; i < 8; i += 1) {
       if (randomForRow(z * 17.3 + i * 5.9 + 201) < 0.42) {
         continue;
@@ -1659,6 +1893,22 @@
         } else { // 腳印
           flat(ctx, x, x + 0.12, top + 0.005, dz, dz + 0.16, "rgba(150,105,50,.3)");
           flat(ctx, x + 0.22, x + 0.34, top + 0.005, dz + 0.2, dz + 0.36, "rgba(150,105,50,.3)");
+        }
+      } else if (island) {
+        if (pick < 0.25) { // 貝殼
+          drawBox(ctx, x, x + 0.12, top, top + 0.07, dz, dz + 0.1, "#f5d6e0", { top: "#ffffff" });
+          drawBox(ctx, x + 0.04, x + 0.09, top + 0.07, top + 0.1, dz + 0.02, dz + 0.07, "#fff");
+        } else if (pick < 0.45) { // 海星
+          drawBox(ctx, x, x + 0.22, top, top + 0.03, dz + 0.07, dz + 0.13, "#f08a3c");
+          drawBox(ctx, x + 0.08, x + 0.14, top, top + 0.03, dz, dz + 0.2, "#f08a3c");
+        } else if (pick < 0.7) { // 腳印
+          flat(ctx, x, x + 0.1, top + 0.005, dz, dz + 0.15, "rgba(176,140,80,.32)");
+          flat(ctx, x + 0.2, x + 0.3, top + 0.005, dz + 0.18, dz + 0.33, "rgba(176,140,80,.32)");
+        } else if (pick < 0.86) { // 海草
+          drawBox(ctx, x, x + 0.04, top, top + 0.14, dz, dz + 0.04, "#4f8f4a");
+          drawBox(ctx, x + 0.07, x + 0.11, top, top + 0.2, dz + 0.02, dz + 0.06, "#3f7f3f");
+        } else { // 小浮木
+          drawBox(ctx, x, x + 0.34, top, top + 0.06, dz, dz + 0.07, "#b08a5a");
         }
       } else if (city) {
         if (pick < 0.3) { // 人孔蓋
@@ -1746,15 +1996,16 @@
     let frontC;
 
     if (row.type === "road") {
-      topC = row.theme === "desert" ? "#71665b" : row.theme === "polar" ? "#667682" : row.theme === "city" ? "#4a5057" : "#5d6b70";
+      topC = row.theme === "desert" ? "#71665b" : row.theme === "polar" ? "#667682" : row.theme === "city" ? "#4a5057" : row.theme === "island" ? "#6e7478" : "#5d6b70";
       frontC = shade(topC, 0.68);
     } else if (row.type === "river" || sea) {
       topC = !sea ? (alt ? "#4a9ab2" : "#4c9bb1")
+        : row.theme === "island" ? (alt ? "#25b8c4" : "#2bbfca")
         : row.theme === "polar" ? (alt ? "#3487ae" : "#3a8cb3")
         : (alt ? "#2f93bd" : "#3598c1");
       frontC = shade(topC, 0.62);
     } else if (row.type === "sand") {
-      topC = alt ? "#ebc078" : "#e5b96d";
+      topC = row.theme === "island" ? (alt ? "#f6e6b8" : "#f0dcab") : alt ? "#ebc078" : "#e5b96d";
       frontC = shade(topC, 0.8);
     } else if (row.type === "snow") {
       // 南北極：依區段交替偏藍（南極冰原）與偏白（北極雪地）的雪色。
@@ -1840,6 +2091,10 @@
         flat(ctx, x, x + 1.2 + randomForRow(z + i * 9) * 1.4, top + 0.004, dz, dz + 0.035, "rgba(190,138,64,.32)");
       }
       drawGroundDetails(ctx, row, top);
+      row.walkers
+        .slice()
+        .sort((a, b) => Math.abs(b.x - view.camX) - Math.abs(a.x - view.camX))
+        .forEach(walker => drawWalker(ctx, row, walker, top, t));
     } else if (row.type === "snow") {
       for (let i = 0; i < 8; i += 1) {
         const x = L + randomForRow(z * 29 + i) * (R - L);
