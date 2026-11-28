@@ -1009,6 +1009,7 @@
     game.overAt = 0;
     game.hitCar = null;
     game.themeSeed = Math.floor(Math.random() * 100000);
+    game.weather = null;
     game.lastFrame = 0;
     game.lastMove = 0;
     for (let z = -5; z <= FAR_ROWS + 2; z += 1) {
@@ -2834,7 +2835,8 @@
   // 極地下雪：目前所在地形是南極／北極時，畫面會緩緩飄雪（切換主題時淡入淡出）。
   function drawSnowfall(ctx, t, width, height) {
     const row = game.rows.get(Math.round(game.vis.z));
-    const target = row && (isPolar(row.theme) || row.theme === "xmas") ? 1 : 0;
+    const themeSnow = row && (isPolar(row.theme) || row.theme === "xmas") ? 1 : 0;
+    const target = Math.max(themeSnow, game.weather ? game.weather.snow : 0);
     game.snowA += (target - game.snowA) * 0.06;
     if (game.snowA < 0.02) {
       return;
@@ -3248,11 +3250,146 @@
   }
 
   // 天空顏色：跟著角色目前所在的主題慢慢變化（叢林翠綠、火山橘紅、萬聖夜紫、聖誕淡藍）。
+  // 天氣：白天、夜晚、下雨、下雪會隨時間自動切換，進入新天氣時會跳出提示。
+  const WEATHER_STATES = {
+    day: { night: 0, rain: 0, snow: 0, msg: "☀️ 天亮了，晴朗的白天" },
+    night: { night: 1, rain: 0, snow: 0, msg: "🌙 夜晚來臨，天色變暗了" },
+    rain: { night: 0, rain: 1, snow: 0, msg: "🌧️ 下雨了" },
+    snow: { night: 0, rain: 0, snow: 1, msg: "❄️ 下雪了" },
+    nightRain: { night: 1, rain: 1, snow: 0, msg: "🌧️ 夜裡下起雨來" },
+    nightSnow: { night: 1, rain: 0, snow: 1, msg: "🌨️ 夜裡下起雪來" }
+  };
+
+  function updateWeather(t) {
+    const nightMode = state.selectedMode === "night" && !game.demoView;
+    if (!game.weather) {
+      const key = nightMode ? "night" : "day";
+      game.weather = Object.assign({ key, last: t, nextAt: t + 25000 }, { night: WEATHER_STATES[key].night, rain: 0, snow: 0 });
+    }
+    const w = game.weather;
+    const dt = Math.max(0, Math.min(100, t - w.last));
+    w.last = t;
+    if (t >= w.nextAt) {
+      const keys = Object.keys(WEATHER_STATES).filter(k => k !== w.key && (!nightMode || k.startsWith("night")));
+      w.key = keys[Math.floor(Math.random() * keys.length)];
+      w.nextAt = t + 30000 + Math.random() * 15000;
+      if (!game.demoView && state.activeSession && !game.over) {
+        showToast(WEATHER_STATES[w.key].msg);
+      }
+    }
+    const goal = WEATHER_STATES[w.key];
+    const k = Math.min(1, dt * 0.0008);
+    for (const name of ["night", "rain", "snow"]) {
+      w[name] += (goal[name] - w[name]) * k;
+    }
+  }
+
+  // 夜色、星星與月亮。
+  function drawNightSky(ctx, t, width, height) {
+    const w = game.weather;
+    const cover = Math.max(w.rain, w.snow) * 0.6;
+    const r = Math.min(34, width * 0.035);
+    const sunA = (1 - w.night) * (1 - cover);
+    if (sunA > 0.02) {
+      ctx.globalAlpha = sunA;
+      ctx.fillStyle = "rgba(255,255,255,.6)";
+      ctx.beginPath();
+      ctx.arc(width * 0.82, height * 0.12, r, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (w.night > 0.03) {
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 46; i += 1) {
+        const tw = 0.5 + 0.5 * Math.sin(t * 0.002 * (0.6 + randomForRow(i * 4.1)) + i * 3);
+        ctx.globalAlpha = w.night * (1 - cover) * (0.35 + 0.6 * tw);
+        const sx = randomForRow(i * 7.7 + 3) * width;
+        const sy = randomForRow(i * 5.3 + 9) * height * 0.3;
+        const ss = 1 + randomForRow(i * 2.9) * 1.4;
+        ctx.fillRect(sx, sy, ss, ss);
+      }
+      ctx.globalAlpha = w.night * (1 - cover * 0.8);
+      ctx.fillStyle = "#fff4c2";
+      ctx.beginPath();
+      ctx.arc(width * 0.82, height * 0.12, r, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = "rgba(220,205,150,.55)";
+      ctx.beginPath();
+      ctx.arc(width * 0.82 - r * 0.3, height * 0.12 - r * 0.2, r * 0.22, 0, TAU);
+      ctx.arc(width * 0.82 + r * 0.35, height * 0.12 + r * 0.3, r * 0.15, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // 下雨下雪時天上多一層灰雲。
+    if (cover > 0.03) {
+      ctx.fillStyle = `rgba(105,116,130,${0.75 * cover})`;
+      for (const c of [0.05, 0.3, 0.62, 0.9]) {
+        const cx = width * c;
+        const cy = height * 0.07 + (c * 37 % 1) * 14;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, TAU);
+        ctx.arc(cx + 26, cy - 8, 28, 0, TAU);
+        ctx.arc(cx + 56, cy, 20, 0, TAU);
+        ctx.fill();
+      }
+    }
+  }
+
+  // 夜晚的暗色濾鏡。
+  function drawNightTint(ctx, width, height) {
+    const n = game.weather.night;
+    if (n < 0.02) {
+      return;
+    }
+    ctx.fillStyle = `rgba(8,12,44,${0.42 * n})`;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  // 雨絲、陰天的灰濾鏡，以及偶爾的閃電。
+  function drawRain(ctx, t, width, height) {
+    const a = game.weather.rain;
+    if (a < 0.02) {
+      return;
+    }
+    ctx.fillStyle = `rgba(60,75,95,${0.12 * a})`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = `rgba(205,225,255,${0.55 * a})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    const span = width + 80;
+    for (let i = 0; i < 120; i += 1) {
+      const sp = 0.8 + randomForRow(i * 3.7) * 0.6;
+      const len = 10 + randomForRow(i * 5.1) * 12;
+      const y = ((randomForRow(i * 11.1) * height + t * 0.7 * sp) % (height + 30)) - 15;
+      const x = ((((randomForRow(i * 7.3) * span - y * 0.2) % span) + span) % span) - 40;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - len * 0.2, y + len);
+    }
+    ctx.stroke();
+    const ph = ((t / 1000) + (game.themeSeed % 7)) % 11;
+    if (a > 0.8 && ph < 0.18) {
+      const flicker = ph < 0.06 || ph > 0.1 ? 1 : 0.3;
+      ctx.fillStyle = `rgba(255,255,255,${0.32 * flicker * (1 - ph / 0.18)})`;
+      ctx.fillRect(0, 0, width, height);
+    }
+  }
+
   function updateSky() {
     const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
     const row = game.rows.get(Math.round(game.vis.z));
     const key = row && SKY_COLORS[row.theme] ? row.theme : "base";
     const target = SKY_COLORS[key].map(hexRgb);
+    // 天氣讓天空變灰（雨雪）或變暗（夜晚）。
+    const wx = game.weather;
+    const gray = [[128, 140, 152], [190, 199, 205]];
+    const dark = [[11, 16, 48], [40, 52, 104]];
+    const gm = Math.max(wx.rain, wx.snow) * 0.6;
+    for (let i = 0; i < 2; i += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        target[i][c] = target[i][c] * (1 - gm) + gray[i][c] * gm;
+        target[i][c] = target[i][c] * (1 - wx.night * 0.9) + dark[i][c] * wx.night * 0.9;
+      }
+    }
     if (!game.skyCur) {
       game.skyCur = [target[0].slice(), target[1].slice()];
     }
@@ -3275,6 +3412,7 @@
     view.camX = game.camX;
     view.camZ = game.cameraZ;
 
+    updateWeather(timestamp);
     const skyCss = updateSky();
     const sky = ctx.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, skyCss[0]);
@@ -3282,10 +3420,7 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
-    ctx.fillStyle = "rgba(255,255,255,.6)";
-    ctx.beginPath();
-    ctx.arc(width * 0.82, height * 0.12, Math.min(34, width * 0.035), 0, TAU);
-    ctx.fill();
+    drawNightSky(ctx, timestamp, width, height);
     ctx.fillStyle = "rgba(255,255,255,.55)";
     for (const cloud of [{ x: 0.18, y: 0.1 }, { x: 0.52, y: 0.06 }]) {
       const cx = width * cloud.x;
@@ -3312,7 +3447,9 @@
       drawPlayer(ctx, timestamp);
     }
 
+    drawNightTint(ctx, width, height);
     drawSnowfall(ctx, timestamp, width, height);
+    drawRain(ctx, timestamp, width, height);
 
     const danger = Math.max(0, Math.min(1, (game.scroll - game.player.z + 0.2) / 0.7));
     if (danger > 0) {
