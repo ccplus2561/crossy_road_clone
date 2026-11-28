@@ -143,6 +143,8 @@
     lastMove: 0,
     rows: new Map(),
     player: { x: 0, z: 0 },
+    vis: { x: 0, y: 0.2, z: 0 },
+    camX: 0,
     cameraZ: 0,
     themeSeed: 0,
     width: 0,
@@ -697,17 +699,17 @@
     if (type === "road") {
       const direction = randomForRow(z + 3) > 0.5 ? 1 : -1;
       row.cars.push({
-        x: direction > 0 ? -6.4 : 6.4,
+        x: direction > 0 ? -9 : 9,
         direction,
-        speed: 0.72 + randomForRow(z + 7) * 0.58,
+        speed: (0.72 + randomForRow(z + 7) * 0.58) * 1.2,
         color: ["#f07861", "#f5c45d", "#73b7d1", "#9c8bd0"][Math.floor(randomForRow(z + 11) * 4)]
       });
       if (randomForRow(z + 15) > 0.48) {
         const secondDirection = -direction;
         row.cars.push({
-          x: secondDirection > 0 ? -6.8 : 6.8,
+          x: secondDirection > 0 ? -9.4 : 9.4,
           direction: secondDirection,
-          speed: 0.62 + randomForRow(z + 23) * 0.5,
+          speed: (0.62 + randomForRow(z + 23) * 0.5) * 1.2,
           color: ["#e98b59", "#7ab77b", "#8dadd8"][Math.floor(randomForRow(z + 29) * 3)]
         });
       }
@@ -715,11 +717,11 @@
 
     if (type === "river" || type === "water") {
       const direction = randomForRow(z + 39) > 0.5 ? 1 : -1;
-      const count = 3;
+      const count = 4;
       for (let i = 0; i < count; i += 1) {
         row.platforms.push({
           id: `${z}-${i}`,
-          x: (i - (count - 1) / 2) * 4.2 + (randomForRow(z + i + 45) - 0.5) * 0.5,
+          x: (i - (count - 1) / 2) * 5.3 + (randomForRow(z + i + 45) - 0.5) * 0.5,
           width: 1.7 + randomForRow(z + i + 51) * 1.25,
           direction,
           speed: 0.34 + randomForRow(z + i + 57) * 0.28
@@ -752,12 +754,14 @@
   function resetGameBoard() {
     game.rows.clear();
     game.player = { x: 0, z: 0, ridingPlatform: null };
+    game.vis = { x: 0, y: ROW_TOP.grass, z: 0 };
+    game.camX = 0;
     game.cameraZ = 0;
     game.themeSeed = Math.floor(Math.random() * 100000);
     game.lastFrame = 0;
     game.lastMove = 0;
     game.running = true;
-    for (let z = -3; z <= 15; z += 1) {
+    for (let z = -5; z <= FAR_ROWS + 2; z += 1) {
       createGameRow(z);
     }
     resizeGameCanvas();
@@ -790,7 +794,7 @@
     if (forward) {
       game.player.z += 1;
       game.player.ridingPlatform = null;
-      createGameRow(game.player.z + 10);
+      createGameRow(game.player.z + FAR_ROWS);
       state.sessionScore = Math.max(0, game.player.z);
       $("session-score").textContent = String(state.sessionScore);
     }
@@ -799,28 +803,308 @@
     sound.click();
   }
 
-  function drawCar(ctx, car, y, rowHeight, unit) {
-    const centerX = game.width / 2 + car.x * unit;
-    const carWidth = unit * 1.46;
-    const carHeight = rowHeight * 0.58;
-    const left = centerX - carWidth / 2;
-    const top = y + (rowHeight - carHeight) / 2;
+  // ===== 3D 透視繪製：以斜俯視鏡頭投影方塊世界，鏡頭左右跟隨角色讓角色維持在畫面中央 =====
+  const TAU = Math.PI * 2;
+  const CAM = { height: 6.5, back: 4.2, pitch: (48 * Math.PI) / 180, playerY: 0.66 };
+    const FAR_ROWS = 24;
+  const CAR_WRAP = 10.5;
+  const LOG_WRAP = 9.5;
+  const ROW_TOP = { grass: 0.2, sand: 0.2, road: 0.04, river: -0.1, water: -0.1 };
+  const BASE_Y = -0.6;
+  const view = { cx: 0, cy: 0, focal: 1, camX: 0, camZ: 0, sinP: Math.sin(CAM.pitch), cosP: Math.cos(CAM.pitch) };
+  const shadeCache = new Map();
 
-    ctx.fillStyle = "rgba(34, 48, 42, .19)";
-    ctx.fillRect(left + 3, top + carHeight - 3, carWidth, 7);
-    ctx.fillStyle = "#36434a";
-    ctx.fillRect(left + carWidth * 0.16, top + carHeight - 3, carWidth * 0.2, 8);
-    ctx.fillRect(left + carWidth * 0.66, top + carHeight - 3, carWidth * 0.2, 8);
-    ctx.fillStyle = car.color;
+  function shade(hex, factor) {
+    const key = `${hex}|${factor}`;
+    const cached = shadeCache.get(key);
+    if (cached) {
+      return cached;
+    }
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255;
+    let g = (n >> 8) & 255;
+    let b = n & 255;
+    if (factor < 1) {
+      r *= factor; g *= factor; b *= factor;
+    } else {
+      const k = factor - 1;
+      r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k;
+    }
+    const out = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+    shadeCache.set(key, out);
+    return out;
+  }
+
+  function setupView() {
+    const w = game.width;
+    const h = game.height;
+    const portrait = h > w * 1.1;
+    // 直式手機畫面改用更俯視的角度，避免天空佔太多空間。
+    const pitch = portrait ? (62 * Math.PI) / 180 : CAM.pitch;
+    view.sinP = Math.sin(pitch);
+    view.cosP = Math.cos(pitch);
+    view.focal = portrait ? w * 0.95 : Math.min(w * 0.7, h * 1.45);
+    const depth = CAM.height * view.sinP + CAM.back * view.cosP;
+    const vy = -CAM.height * view.cosP + CAM.back * view.sinP;
+    view.cx = w / 2;
+    // 讓角色腳下固定落在畫面 playerY 的高度，水平方向由鏡頭跟隨置中。
+    view.cy = h * (portrait ? 0.68 : CAM.playerY) + (vy / depth) * view.focal;
+  }
+
+  function project(wx, wy, wz) {
+    const rx = wx - view.camX;
+    const ry = wy - CAM.height;
+    const rz = wz - (view.camZ - CAM.back);
+    const depth = Math.max(0.3, -ry * view.sinP + rz * view.cosP);
+    const vy = ry * view.cosP + rz * view.sinP;
+    const s = view.focal / depth;
+    return { x: view.cx + rx * s, y: view.cy - vy * s, s };
+  }
+
+  function poly(ctx, pts, fill) {
+    ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.roundRect(left, top, carWidth, carHeight, 9);
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i += 1) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.68)";
+  }
+
+  // 貼在地面（固定 y）的平面矩形：車道線、陰影、波紋等。
+  function flat(ctx, x0, x1, y, z0, z1, fill) {
+    poly(ctx, [project(x0, y, z0), project(x1, y, z0), project(x1, y, z1), project(x0, y, z1)], fill);
+  }
+
+  function drawBox(ctx, x0, x1, y0, y1, z0, z1, color, o = {}) {
+    const topC = o.top || shade(color, 1.2);
+    const frontC = o.front || color;
+    const sideC = o.side || shade(color, 0.7);
+    if (view.camX < x0) {
+      poly(ctx, [project(x0, y1, z0), project(x0, y1, z1), project(x0, y0, z1), project(x0, y0, z0)], sideC);
+    } else if (view.camX > x1) {
+      poly(ctx, [project(x1, y1, z0), project(x1, y1, z1), project(x1, y0, z1), project(x1, y0, z0)], sideC);
+    }
+    poly(ctx, [project(x0, y1, z0), project(x1, y1, z0), project(x1, y0, z0), project(x0, y0, z0)], frontC);
+    poly(ctx, [project(x0, y1, z0), project(x1, y1, z0), project(x1, y1, z1), project(x0, y1, z1)], topC);
+  }
+
+  function drawCar(ctx, car, row, top) {
+    const z = row.z;
+    const x0 = car.x - 0.73;
+    const x1 = car.x + 0.73;
+    flat(ctx, x0 + 0.1, x1 + 0.1, top + 0.004, z - 0.28, z + 0.36, "rgba(24,32,34,.24)");
+    drawBox(ctx, x0 + 0.14, x0 + 0.42, top, top + 0.2, z - 0.31, z + 0.31, "#2d383d");
+    drawBox(ctx, x1 - 0.42, x1 - 0.14, top, top + 0.2, z - 0.31, z + 0.31, "#2d383d");
+    drawBox(ctx, x0, x1, top + 0.1, top + 0.46, z - 0.3, z + 0.3, car.color);
+    drawBox(ctx, car.x - 0.4, car.x + 0.4, top + 0.46, top + 0.76, z - 0.22, z + 0.22, "#f1f4ee", {
+      front: "#bfe3f0",
+      top: "#ffffff",
+      side: "#c9d3d0"
+    });
+    const lead = car.direction > 0 ? x1 : x0;
+    flat(ctx, lead - 0.02, lead + 0.02, top + 0.47, z - 0.22, z - 0.1, "rgba(255,240,160,.0)");
+  }
+
+  function drawLog(ctx, platform, row, top) {
+    const z = row.z;
+    const x0 = platform.x - platform.width / 2;
+    const x1 = platform.x + platform.width / 2;
+    flat(ctx, x0 + 0.06, x1 + 0.06, top + 0.004, z - 0.26, z + 0.38, "rgba(10,45,50,.28)");
+    drawBox(ctx, x0, x1, top - 0.04, top + 0.28, z - 0.3, z + 0.3, "#9b7044", { top: "#b88a58", side: "#6f4d2d" });
+    flat(ctx, x0 + 0.12, x1 - 0.12, top + 0.284, z - 0.1, z - 0.04, "rgba(255,225,172,.38)");
+  }
+
+  function drawTree(ctx, x, z, top) {
+    flat(ctx, x - 0.3, x + 0.62, top + 0.004, z - 0.3, z + 0.5, "rgba(24,50,28,.18)");
+    drawBox(ctx, x - 0.12, x + 0.12, top, top + 0.55, z - 0.12, z + 0.12, "#8a5d3b");
+    drawBox(ctx, x - 0.4, x + 0.4, top + 0.42, top + 0.9, z - 0.4, z + 0.4, "#4f9d52");
+    drawBox(ctx, x - 0.27, x + 0.27, top + 0.9, top + 1.3, z - 0.27, z + 0.27, "#5fb061");
+  }
+
+  function drawCactus(ctx, x, z, top) {
+    flat(ctx, x - 0.2, x + 0.5, top + 0.004, z - 0.2, z + 0.34, "rgba(90,60,20,.2)");
+    drawBox(ctx, x - 0.14, x + 0.14, top, top + 0.85, z - 0.14, z + 0.14, "#5f9e5a");
+    drawBox(ctx, x - 0.38, x - 0.14, top + 0.35, top + 0.47, z - 0.07, z + 0.07, "#6aab63");
+    drawBox(ctx, x - 0.38, x - 0.26, top + 0.47, top + 0.7, z - 0.07, z + 0.07, "#6aab63");
+    drawBox(ctx, x + 0.14, x + 0.36, top + 0.5, top + 0.62, z - 0.07, z + 0.07, "#6aab63");
+    drawBox(ctx, x + 0.26, x + 0.36, top + 0.62, top + 0.8, z - 0.07, z + 0.07, "#6aab63");
+  }
+
+  function drawPalm(ctx, x, z, top) {
+    flat(ctx, x - 0.3, x + 0.6, top + 0.004, z - 0.2, z + 0.4, "rgba(90,60,20,.18)");
+    drawBox(ctx, x - 0.1, x + 0.1, top, top + 1.0, z - 0.1, z + 0.1, "#b98a55");
+    drawBox(ctx, x - 0.58, x + 0.58, top + 1.0, top + 1.12, z - 0.12, z + 0.12, "#4caf6a");
+    drawBox(ctx, x - 0.12, x + 0.12, top + 1.0, top + 1.12, z - 0.58, z + 0.58, "#4caf6a");
+    drawBox(ctx, x - 0.14, x + 0.14, top + 1.12, top + 1.3, z - 0.14, z + 0.14, "#3f9b5a");
+  }
+
+  function drawRow(ctx, row, t) {
+    const z = row.z;
+    const z0 = z - 0.5;
+    const z1 = z + 0.5;
+    const top = ROW_TOP[row.type];
+    const L = view.camX - 20;
+    const R = view.camX + 20;
+    const alt = z % 2 === 0;
+    const sea = row.type === "water";
+    let topC;
+    let frontC;
+
+    if (row.type === "road") {
+      topC = row.theme === "desert" ? "#71665b" : row.theme === "ocean" ? "#536b70" : "#5d6b70";
+      frontC = shade(topC, 0.68);
+    } else if (row.type === "river" || sea) {
+      topC = sea ? (alt ? "#3fa7c4" : "#45a9c3") : (alt ? "#4a9ab2" : "#4c9bb1");
+      frontC = shade(topC, 0.62);
+    } else if (row.type === "sand") {
+      topC = row.theme === "ocean" ? (alt ? "#f4d99a" : "#efd392") : (alt ? "#ebc078" : "#e5b96d");
+      frontC = shade(topC, 0.8);
+    } else {
+      topC = alt ? "#9bd58c" : "#91ce83";
+      frontC = "#6fae65";
+    }
+
+    poly(ctx, [project(L, top, z0), project(R, top, z0), project(R, BASE_Y, z0), project(L, BASE_Y, z0)], frontC);
+    poly(ctx, [project(L, top, z0), project(R, top, z0), project(R, top, z1), project(L, top, z1)], topC);
+
+    if (row.type === "road") {
+      flat(ctx, L, R, top + 0.003, z0, z0 + 0.07, "rgba(35,48,48,.34)");
+      flat(ctx, L, R, top + 0.003, z1 - 0.07, z1, "rgba(35,48,48,.34)");
+      const dash = row.theme === "desert" ? "rgba(255,226,160,.92)" : "rgba(248,230,177,.9)";
+      for (let x = Math.floor(L / 1.7) * 1.7; x < R; x += 1.7) {
+        flat(ctx, x, x + 0.8, top + 0.004, z - 0.03, z + 0.03, dash);
+      }
+      row.cars
+        .slice()
+        .sort((a, b) => Math.abs(b.x - view.camX) - Math.abs(a.x - view.camX))
+        .forEach(car => drawCar(ctx, car, row, top));
+      return;
+    }
+
+    if (row.type === "river" || sea) {
+      ctx.strokeStyle = sea ? "rgba(220,250,255,.42)" : "rgba(218,246,248,.42)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i += 1) {
+        const wx = ((i * 4.3 + z * 2.9 + t * 0.0006 * (1 + (i % 3) * 0.3)) % 32) - 16 + view.camX;
+        const wz = z - 0.3 + (i % 3) * 0.3;
+        const a = project(wx, top + 0.004, wz);
+        const b = project(wx + 0.5, top + 0.004, wz + 0.06);
+        const c = project(wx + 1.0, top + 0.004, wz);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo(b.x, b.y, c.x, c.y);
+        ctx.stroke();
+      }
+      row.platforms
+        .slice()
+        .sort((a, b) => Math.abs(b.x - view.camX) - Math.abs(a.x - view.camX))
+        .forEach(platform => drawLog(ctx, platform, row, top));
+      return;
+    }
+
+    if (row.type === "sand") {
+      for (let i = 0; i < 7; i += 1) {
+        const x = L + randomForRow(z * 29 + i) * (R - L);
+        const dz = z0 + 0.08 + randomForRow(z * 13 + i) * 0.8;
+        flat(ctx, x, x + 0.14, top + 0.004, dz, dz + 0.1, "rgba(255,249,210,.32)");
+      }
+    } else {
+      ctx.fillStyle = "rgba(55,125,62,.24)";
+      for (let i = 0; i < 9; i += 1) {
+        const x = L + randomForRow(z * 31 + i) * (R - L);
+        const dz = z0 + 0.1 + randomForRow(z * 17 + i) * 0.75;
+        flat(ctx, x, x + 0.08, top + 0.004, dz, dz + 0.14, "rgba(55,125,62,.26)");
+      }
+    }
+
+    // 場景裝飾只放在可玩範圍之外，不影響路線判斷。
+    const decor = [];
+    const chance = row.type === "sand" && row.theme !== "ocean" ? 0.5 : 0.4;
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < 4; i += 1) {
+        if (randomForRow(z * 13.7 + i * 3.1 + side * 5.3 + 101) < chance) {
+          continue;
+        }
+        decor.push(side * (4.9 + i * 2 + randomForRow(z * 7.3 + i + side * 9.1) * 0.6));
+      }
+    }
+    decor.sort((a, b) => Math.abs(b - view.camX) - Math.abs(a - view.camX));
+    decor.forEach(x => {
+      if (row.type === "grass") {
+        drawTree(ctx, x, z, top);
+      } else if (row.theme === "ocean") {
+        drawPalm(ctx, x, z, top);
+      } else {
+        drawCactus(ctx, x, z, top);
+      }
+    });
+    if (row.type === "sand" && row.theme === "ocean" && z > 0 && randomForRow(z * 5.9 + 3) > 0.7) {
+      const sx = (randomForRow(z * 3.3 + 8) - 0.5) * 7;
+      drawBox(ctx, sx - 0.12, sx + 0.12, top, top + 0.12, z - 0.1, z + 0.1, "#f2a7b5");
+    }
+  }
+
+  function getStandHeight(row) {
+    if (!row) {
+      return ROW_TOP.grass;
+    }
+    return row.type === "river" || row.type === "water" ? ROW_TOP.river + 0.28 : ROW_TOP[row.type];
+  }
+
+  function drawPlayer(ctx, t) {
+    const vx = game.vis.x;
+    const vz = game.vis.z;
+    const hopProgress = game.player.hopAt ? Math.min(1, (t - game.player.hopAt) / 190) : 1;
+    const hop = hopProgress < 1 ? Math.sin(hopProgress * Math.PI) * 0.55 : 0;
+    const base = game.vis.y + hop;
+    const ground = project(vx, game.vis.y + 0.005, vz);
+    const squash = 1 - hop * 0.45;
+
+    ctx.fillStyle = "rgba(37,67,41,.3)";
     ctx.beginPath();
-    ctx.roundRect(left + carWidth * 0.24, top + 5, carWidth * 0.52, carHeight * 0.38, 5);
+    ctx.ellipse(ground.x, ground.y, 0.32 * ground.s * squash, 0.26 * ground.s * squash, 0, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = "rgba(38, 54, 52, .2)";
-    ctx.fillRect(left + carWidth * 0.1, top + carHeight * 0.72, carWidth * 0.8, 2);
+
+    const character = getCharacter(state.selectedCharacter);
+    if (character.id !== "chick") {
+      const p = project(vx, base, vz);
+      ctx.font = `${Math.round(p.s * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#000";
+      ctx.fillText(character.emoji, p.x, p.y);
+      return;
+    }
+
+    const y0 = base + 0.08;
+    const zf = vz - 0.27;
+    // 腳
+    drawBox(ctx, vx - 0.17, vx - 0.07, base, y0 + 0.02, vz - 0.08, vz + 0.04, "#e99a44");
+    drawBox(ctx, vx + 0.07, vx + 0.17, base, y0 + 0.02, vz - 0.08, vz + 0.04, "#e99a44");
+    // 身體
+    drawBox(ctx, vx - 0.3, vx + 0.3, y0, y0 + 0.6, vz - 0.27, vz + 0.27, "#ffda74", {
+      top: "#ffe9a6",
+      side: "#e3b858"
+    });
+    // 翅膀
+    drawBox(ctx, vx - 0.37, vx - 0.3, y0 + 0.14, y0 + 0.42, vz - 0.12, vz + 0.12, "#ffe7a3", { side: "#d9ad55" });
+    drawBox(ctx, vx + 0.3, vx + 0.37, y0 + 0.14, y0 + 0.42, vz - 0.12, vz + 0.12, "#ffe7a3", { side: "#d9ad55" });
+    // 頭上的奶油帽與紅色雞冠
+    drawBox(ctx, vx - 0.21, vx + 0.21, y0 + 0.6, y0 + 0.74, vz - 0.17, vz + 0.17, "#fff0c1", { side: "#e0c98f" });
+    drawBox(ctx, vx - 0.1, vx - 0.01, y0 + 0.74, y0 + 0.86, vz - 0.05, vz + 0.05, "#ee795e");
+    drawBox(ctx, vx + 0.02, vx + 0.11, y0 + 0.74, y0 + 0.82, vz - 0.05, vz + 0.05, "#ee795e");
+    // 眼睛與嘴
+    [-0.13, 0.13].forEach(ex => {
+      poly(ctx, [
+        project(vx + ex - 0.04, y0 + 0.5, zf - 0.002),
+        project(vx + ex + 0.04, y0 + 0.5, zf - 0.002),
+        project(vx + ex + 0.04, y0 + 0.4, zf - 0.002),
+        project(vx + ex - 0.04, y0 + 0.4, zf - 0.002)
+      ], "#343b32");
+    });
+    drawBox(ctx, vx - 0.08, vx + 0.08, y0 + 0.26, y0 + 0.36, zf - 0.1, zf, "#f39a43");
   }
 
   function drawGameScene(timestamp) {
@@ -830,166 +1114,58 @@
     const ctx = gameContext;
     const width = game.width;
     const height = game.height;
-    const rowHeight = Math.max(43, Math.min(62, height / 9.5));
-    const unit = width / 11;
-    const anchorY = height * 0.72;
-    const camera = game.cameraZ;
+    setupView();
+    view.camX = game.camX;
+    view.camZ = game.cameraZ;
 
     const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#bfe3ef");
-    sky.addColorStop(0.44, "#e1f0e2");
-    sky.addColorStop(1, "#a8d49a");
+    sky.addColorStop(0, "#a7d7ea");
+    sky.addColorStop(1, "#dff1ec");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
-    ctx.fillStyle = "rgba(255,255,255,.58)";
+    ctx.fillStyle = "rgba(255,255,255,.6)";
     ctx.beginPath();
-    ctx.arc(width * 0.82, height * 0.16, Math.min(34, width * 0.035), 0, Math.PI * 2);
+    ctx.arc(width * 0.82, height * 0.12, Math.min(34, width * 0.035), 0, TAU);
     ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.52)";
-    for (const cloud of [{ x: 0.18, y: 0.18 }, { x: 0.52, y: 0.11 }]) {
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    for (const cloud of [{ x: 0.18, y: 0.1 }, { x: 0.52, y: 0.06 }]) {
       const cx = width * cloud.x;
       const cy = height * cloud.y;
       ctx.beginPath();
-      ctx.arc(cx, cy, 12, 0, Math.PI * 2);
-      ctx.arc(cx + 14, cy - 5, 16, 0, Math.PI * 2);
-      ctx.arc(cx + 31, cy, 11, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 12, 0, TAU);
+      ctx.arc(cx + 14, cy - 5, 16, 0, TAU);
+      ctx.arc(cx + 31, cy, 11, 0, TAU);
       ctx.fill();
     }
 
-    const firstRow = Math.floor(camera) + 10;
-    const lastRow = Math.floor(camera) - 3;
+    const firstRow = Math.floor(view.camZ) + FAR_ROWS;
+    const lastRow = Math.ceil(view.camZ) - 3;
+    const playerRow = Math.round(game.vis.z);
+    let playerDrawn = false;
     for (let z = firstRow; z >= lastRow; z -= 1) {
-      const row = createGameRow(z);
-      const y = anchorY - (z - camera) * rowHeight;
-      if (y > height || y + rowHeight < 0) {
-        continue;
-      }
-
-      if (row.type === "road") {
-        ctx.fillStyle = row.theme === "desert" ? "#71665b" : row.theme === "ocean" ? "#536b70" : "#5d6b70";
-        ctx.fillRect(0, y, width, rowHeight);
-        ctx.fillStyle = "rgba(35,48,48,.32)";
-        ctx.fillRect(0, y, width, 4);
-        ctx.fillRect(0, y + rowHeight - 4, width, 4);
-        ctx.fillStyle = row.theme === "desert" ? "rgba(255,226,160,.92)" : "rgba(248,230,177,.9)";
-        const dashWidth = Math.max(25, unit * 0.48);
-        for (let x = -dashWidth; x < width + dashWidth; x += dashWidth * 2.1) {
-          ctx.fillRect(x, y + rowHeight * 0.49, dashWidth, 3);
-        }
-        row.cars.forEach(car => drawCar(ctx, car, y, rowHeight, unit));
-      } else if (row.type === "river" || row.type === "water") {
-        const sea = row.type === "water";
-        const water = ctx.createLinearGradient(0, y, 0, y + rowHeight);
-        water.addColorStop(0, sea ? "#45a9c3" : "#4c9bb1");
-        water.addColorStop(1, sea ? "#187f9d" : "#347f98");
-        ctx.fillStyle = water;
-        ctx.fillRect(0, y, width, rowHeight);
-        ctx.strokeStyle = sea ? "rgba(220,250,255,.36)" : "rgba(218,246,248,.38)";
-        ctx.lineWidth = 2;
-        for (let i = 0; i < 5; i += 1) {
-          const waveX = ((i * 137 + z * 29 + timestamp * 0.018) % (width + 100)) - 50;
-          ctx.beginPath();
-          ctx.moveTo(waveX, y + rowHeight * (0.2 + (i % 3) * 0.27));
-          ctx.quadraticCurveTo(waveX + 20, y + rowHeight * (0.08 + (i % 3) * 0.27), waveX + 42, y + rowHeight * (0.2 + (i % 3) * 0.27));
-          ctx.stroke();
-        }
-        row.platforms.forEach(platform => {
-          const logWidth = platform.width * unit;
-          const logX = width / 2 + platform.x * unit - logWidth / 2;
-          const logY = y + rowHeight * 0.22;
-          ctx.fillStyle = "rgba(20,55,54,.22)";
-          ctx.beginPath();
-          ctx.roundRect(logX + 3, logY + rowHeight * 0.36, logWidth, rowHeight * 0.3, 10);
-          ctx.fill();
-          ctx.fillStyle = sea ? "#9a744b" : "#9b7044";
-          ctx.beginPath();
-          ctx.roundRect(logX, logY, logWidth, rowHeight * 0.48, 10);
-          ctx.fill();
-          ctx.fillStyle = "rgba(255,225,172,.42)";
-          ctx.fillRect(logX + 8, logY + 5, Math.max(10, logWidth - 16), 3);
-          ctx.fillStyle = "rgba(77,48,28,.35)";
-          ctx.beginPath();
-          ctx.arc(logX + 7, logY + rowHeight * 0.24, 3, 0, Math.PI * 2);
-          ctx.arc(logX + logWidth - 7, logY + rowHeight * 0.24, 3, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      } else if (row.type === "sand") {
-        const sand = ctx.createLinearGradient(0, y, 0, y + rowHeight);
-        sand.addColorStop(0, row.theme === "ocean" ? "#f4d99a" : "#e9bd72");
-        sand.addColorStop(1, row.theme === "ocean" ? "#dfc17f" : "#d7a65c");
-        ctx.fillStyle = sand;
-        ctx.fillRect(0, y, width, rowHeight);
-        ctx.fillStyle = "rgba(255,249,210,.24)";
-        for (let i = 0; i < 9; i += 1) {
-          const x = randomForRow(z * 29 + i) * width;
-          const dotY = y + randomForRow(z * 13 + i) * rowHeight;
-          ctx.beginPath();
-          ctx.arc(x, dotY, 2 + randomForRow(z + i) * 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        if (row.theme === "desert" && z > 0 && z % 3 === 1) {
-          ctx.font = `${Math.round(rowHeight * 0.64)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-          ctx.textAlign = "center";
-          ctx.fillText("🌵", width * 0.12, y + rowHeight * 0.83);
-          ctx.fillText("🌵", width * 0.88, y + rowHeight * 0.83);
-        } else if (row.theme === "ocean" && z > 0 && z % 4 === 1) {
-          ctx.font = `${Math.round(rowHeight * 0.62)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-          ctx.textAlign = "center";
-          ctx.fillText("🐚", width * 0.16, y + rowHeight * 0.79);
-          ctx.fillText("🌴", width * 0.84, y + rowHeight * 0.82);
-        }
-      } else {
-        const grass = ctx.createLinearGradient(0, y, 0, y + rowHeight);
-        grass.addColorStop(0, z % 2 ? "#91ce83" : "#9bd58c");
-        grass.addColorStop(1, "#80c477");
-        ctx.fillStyle = grass;
-        ctx.fillRect(0, y, width, rowHeight);
-        // 草地只保留自然的零星草點，不再繪製格線。
-        if (z > 0 && z % 3 === 1) {
-          ctx.font = `${Math.round(rowHeight * 0.62)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-          ctx.textAlign = "center";
-          ctx.fillText("🌳", width * 0.08, y + rowHeight * 0.78);
-          ctx.fillText("🌳", width * 0.92, y + rowHeight * 0.78);
-        } else {
-          ctx.fillStyle = "rgba(55,125,62,.22)";
-          for (let i = 0; i < 13; i += 1) {
-            const x = randomForRow(z * 31 + i) * width;
-            const dotY = y + randomForRow(z * 17 + i) * rowHeight;
-            ctx.fillRect(x, dotY, 2, 3);
-          }
-        }
+      drawRow(ctx, createGameRow(z), timestamp);
+      if (z === playerRow) {
+        drawPlayer(ctx, timestamp);
+        playerDrawn = true;
       }
     }
+    if (!playerDrawn) {
+      drawPlayer(ctx, timestamp);
+    }
 
-    const hopProgress = game.player.hopAt ? Math.min(1, (timestamp - game.player.hopAt) / 190) : 1;
-    const hopOffset = hopProgress < 1 ? Math.sin(hopProgress * Math.PI) * rowHeight * 0.46 : 0;
-    const playerX = width / 2 + game.player.x * unit;
-    const playerY = anchorY + (camera - game.player.z) * rowHeight + rowHeight * 0.8 - hopOffset;
-    const groundY = anchorY + (camera - game.player.z) * rowHeight + rowHeight * 0.9;
-    ctx.fillStyle = "rgba(37,67,41,.2)";
-    ctx.beginPath();
-    ctx.ellipse(playerX, groundY, unit * 0.23, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const character = getCharacter(state.selectedCharacter);
-    const chickSprite = elements.gameChickSprite;
-    if (character.id === "chick" && chickSprite) {
-      const viewportWidth = window.innerWidth;
-      const spriteWidth = Math.max(52, Math.min(78, viewportWidth * 0.052));
-      const spriteHeight = Math.max(58, Math.min(88, viewportWidth * 0.058));
-      chickSprite.style.display = "block";
-      chickSprite.style.width = `${spriteWidth}px`;
-      chickSprite.style.height = `${spriteHeight}px`;
-      chickSprite.style.left = `${playerX}px`;
-      chickSprite.style.top = `${playerY - spriteHeight + 9}px`;
-      chickSprite.style.setProperty("--chick-size", `${spriteWidth}px`);
-    } else {
-      if (chickSprite) chickSprite.style.display = "none";
-      ctx.font = `${Math.round(rowHeight * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(character.emoji, playerX, playerY);
+    // 遠方霧氣：讓遠處的路面自然淡入天空，加強景深。
+    const yFar = project(view.camX, 0, view.camZ + FAR_ROWS + 0.5).y;
+    const fogStart = Math.max(yFar, 0);
+    const fogEnd = fogStart + height * 0.3;
+    const fog = ctx.createLinearGradient(0, fogStart, 0, fogEnd);
+    fog.addColorStop(0, "rgba(217,238,240,.92)");
+    fog.addColorStop(1, "rgba(217,238,240,0)");
+    ctx.fillStyle = fog;
+    ctx.fillRect(0, fogStart, width, fogEnd - fogStart);
+    if (fogStart > 0) {
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, fogStart);
     }
   }
 
@@ -1004,16 +1180,20 @@
       for (const row of game.rows.values()) {
         for (const car of row.cars) {
           car.x += car.direction * car.speed * delta;
-          if (car.x > 6.9) car.x = -6.9;
-          if (car.x < -6.9) car.x = 6.9;
+          if (car.x > CAR_WRAP) car.x = -CAR_WRAP;
+          if (car.x < -CAR_WRAP) car.x = CAR_WRAP;
         }
         for (const platform of row.platforms) {
           platform.x += platform.direction * platform.speed * delta;
-          if (platform.x > 7.2) platform.x = -7.2 - platform.width;
-          if (platform.x < -7.2 - platform.width) platform.x = 7.2;
+          if (platform.x > LOG_WRAP) platform.x = -LOG_WRAP - platform.width;
+          if (platform.x < -LOG_WRAP - platform.width) platform.x = LOG_WRAP;
         }
       }
       game.cameraZ += (game.player.z - game.cameraZ) * Math.min(1, delta * 9);
+      game.camX += (game.player.x * 0.5 - game.camX) * Math.min(1, delta * 6);
+      game.vis.x += (game.player.x - game.vis.x) * Math.min(1, delta * 22);
+      game.vis.z += (game.player.z - game.vis.z) * Math.min(1, delta * 20);
+      game.vis.y += (getStandHeight(game.rows.get(game.player.z)) - game.vis.y) * Math.min(1, delta * 16);
       const currentRow = createGameRow(game.player.z);
       const carHit = currentRow.cars.some(car => Math.abs(car.x - game.player.x) < 0.57);
       let waterFall = false;
