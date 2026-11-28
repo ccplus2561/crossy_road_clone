@@ -26,6 +26,8 @@
     desert: { name: "沙漠" }
   };
   const RANDOM_THEME_IDS = ["classic", "ocean", "desert"];
+  // 主題設為「全部隨機」時，大廳背景每次隨機挑一個場景。
+  let lobbyRandomTheme = RANDOM_THEME_IDS[Math.floor(Math.random() * RANDOM_THEME_IDS.length)];
   const CHARACTERS = [
     {
       id: "chick",
@@ -99,7 +101,8 @@
     nicknameInput: $("nickname-input"),
     gameCanvas: $("game-canvas"),
     gameChickSprite: $("game-chick-sprite"),
-    themeGrid: $("theme-grid")
+    themeGrid: $("theme-grid"),
+    pixelWorld: document.querySelector(".pixel-world")
   };
   const gameContext = elements.gameCanvas ? elements.gameCanvas.getContext("2d") : null;
 
@@ -454,6 +457,9 @@
     }
 
     state.selectedTheme = themeId;
+    if (themeId === "random") {
+      lobbyRandomTheme = RANDOM_THEME_IDS[Math.floor(Math.random() * RANDOM_THEME_IDS.length)];
+    }
     saveState();
     renderModes();
     renderHUD();
@@ -599,6 +605,9 @@
 
   // 繪製
   function renderModes() {
+    if (elements.pixelWorld) {
+      elements.pixelWorld.dataset.theme = state.selectedTheme === "random" ? lobbyRandomTheme : state.selectedTheme;
+    }
     elements.modeGrid.querySelectorAll("[data-mode]").forEach(card => {
       const selected = card.dataset.mode === state.selectedMode;
       card.classList.toggle("is-selected", selected);
@@ -853,7 +862,7 @@
     const pitch = portrait ? (62 * Math.PI) / 180 : CAM.pitch;
     view.sinP = Math.sin(pitch);
     view.cosP = Math.cos(pitch);
-    view.focal = portrait ? w * 0.95 : Math.min(w * 0.7, h * 1.45);
+    view.focal = portrait ? w * 0.95 : Math.min(w * 0.7, h * 1.15);
     const depth = CAM.height * view.sinP + CAM.back * view.cosP;
     const vy = -CAM.height * view.cosP + CAM.back * view.sinP;
     view.cx = w / 2;

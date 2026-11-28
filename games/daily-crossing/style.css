@@ -1003,3 +1003,88 @@ body.is-playing .toast { bottom: 24px; font-size: 14px; }
     text-align: center;
   }
 }
+
+
+/* ===== 大廳場景隨冒險主題切換（經典 / 大海 / 沙漠） ===== */
+.log { position: absolute; top: 12px; z-index: 1; width: clamp(90px, 11vw, 170px); height: 24px; border-radius: 9px; background: #9b7044; border-top: 4px solid #b88a58; box-shadow: 0 4px 0 rgba(20,55,54,.22); animation: log-float 26s linear infinite; }
+.log-a { left: -20%; }
+.log-b { left: -20%; width: clamp(60px, 7vw, 110px); animation-duration: 34s; animation-delay: -15s; }
+@keyframes log-float { from { left: -20%; } to { left: 110%; } }
+.tumbleweed { display: none; position: absolute; z-index: 4; top: 40%; left: -6%; width: 30px; height: 30px; border: 3px dashed #a8794a; border-radius: 50%; animation: tumble 12s linear infinite; }
+@keyframes tumble { from { left: -6%; transform: rotate(0); } to { left: 106%; transform: rotate(1440deg); } }
+@keyframes wave-slide { from { transform: translateX(-40px); } to { transform: translateX(40px); } }
+
+body.is-home .tree { transform-origin: center bottom; }
+body.is-home .tree-a { top: 13.5%; bottom: auto; left: 58%; transform: scale(2.3); }
+body.is-home .tree-b { top: 12%; bottom: auto; right: 9%; transform: scale(1.9); }
+
+/* 大海：沙灘、海面、棕櫚樹 */
+.pixel-world[data-theme="ocean"] { background: #f4d99a; }
+.pixel-world[data-theme="ocean"] .world-grass { background-color: #f4d99a; background-image: radial-gradient(#e3c07a 1.5px, transparent 1.5px); }
+.pixel-world[data-theme="ocean"] .median { background: #f0d390; border-color: #d9b870; }
+.pixel-world[data-theme="ocean"] .median i { background: #f2a7b5; }
+.pixel-world[data-theme="ocean"] .road { background: #536b70; border-color: #44585c; }
+.pixel-world[data-theme="ocean"] .river { background: linear-gradient(#45a9c3, #187f9d); }
+.pixel-world[data-theme="ocean"] .river span { animation: wave-slide 3.2s ease-in-out infinite alternate; background: rgba(220,250,255,.5); }
+.pixel-world[data-theme="ocean"] .tree::before { left: 9px; height: 22px; width: 5px; background: #c49a62; }
+.pixel-world[data-theme="ocean"] .tree i { left: -7px; top: -4px; width: 35px; height: 11px; border-radius: 12px; background: #4caf6a; box-shadow: 0 8px 0 -2px #3f9b5a; }
+
+/* 沙漠：黃沙、乾燥道路、仙人掌與滾動的乾草球 */
+.pixel-world[data-theme="desert"] { background: #e9bd72; }
+.pixel-world[data-theme="desert"] .world-grass { background-color: #e9bd72; background-image: radial-gradient(#d7a65c 1.5px, transparent 1.5px); }
+.pixel-world[data-theme="desert"] .median { background: #dfae62; border-color: #c4954a; }
+.pixel-world[data-theme="desert"] .median i { background: #b98a5b; }
+.pixel-world[data-theme="desert"] .road { background: #71665b; border-color: #5f554b; }
+.pixel-world[data-theme="desert"] .river { background: #e0b062; }
+.pixel-world[data-theme="desert"] .river span, .pixel-world[data-theme="desert"] .log { display: none; }
+.pixel-world[data-theme="desert"] .tumbleweed { display: block; }
+.pixel-world[data-theme="desert"] .world-cloud { opacity: .45; }
+.pixel-world[data-theme="desert"] .tree::before { left: 8px; height: 32px; width: 7px; border-radius: 3px; background: #5f9e5a; }
+.pixel-world[data-theme="desert"] .tree i { left: -4px; top: 6px; width: 29px; height: 12px; border: 5px solid #6aab63; border-top: 0; border-radius: 0 0 7px 7px; background: transparent; box-shadow: none; }
+
+/* ===== 遊戲畫面：和大廳一樣全螢幕，操作列浮在畫面上方 ===== */
+body.is-playing { background: #91c982; }
+body.is-playing #view-game {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: block;
+  overflow: hidden;
+}
+body.is-playing .session-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #bfe3ef;
+}
+body.is-playing .session-toolbar {
+  position: absolute;
+  z-index: 6;
+  top: 88px;
+  left: clamp(20px, 4vw, 64px);
+  right: clamp(20px, 4vw, 64px);
+  margin: 0;
+  pointer-events: none;
+}
+body.is-playing .session-toolbar > * { pointer-events: auto; }
+body.is-playing .session-mode-label {
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: rgba(255,255,255,.82);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(38,69,42,.12);
+}
+@media (max-width: 620px) {
+  body.is-playing .session-toolbar { top: 72px; left: 12px; right: 12px; }
+  body.is-playing .session-mode-label { padding: 6px 12px; }
+}
