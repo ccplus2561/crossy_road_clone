@@ -17,6 +17,8 @@
   let running = false;
   const reduced = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const cache = new Map();
+  const hops = new Map();          // 角色 id → 開始跳的時間（點選角色時跳一下）
+  const HOP_MS = 480;
 
   function normalize(v) {
     const l = Math.hypot(v[0], v[1], v[2]) || 1;
@@ -61,7 +63,7 @@
     }
   }
 
-  function drawModel(ctx, w, h, info, angle, fill = 0.78) {
+  function drawModel(ctx, w, h, info, angle, fill = 0.78, lift = 0) {
     const sinA = Math.sin(angle);
     const cosA = Math.cos(angle);
     const sinP = Math.sin(PITCH);
@@ -75,14 +77,15 @@
     const toScreen = (x, y, z) => {
       const rx = x * cosA + z * sinA;
       const rz = -x * sinA + z * cosA;
-      return { x: cx + rx * scale, y: cy - (y * cosP - rz * sinP) * scale, d: rz * cosP + y * sinP };
+      return { x: cx + rx * scale, y: cy - ((y + lift) * cosP - rz * sinP) * scale, d: rz * cosP + y * sinP };
     };
 
     // 地面陰影
     const sh = info.radius * scale;
-    ctx.fillStyle = "rgba(37,67,41,.18)";
+    const shrink = 1 - lift * 0.5;
+    ctx.fillStyle = `rgba(37,67,41,${0.18 * shrink})`;
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 0.02 * scale, sh * 1.05, sh * 1.05 * sinP, 0, 0, TAU);
+    ctx.ellipse(cx, cy + 0.02 * scale, sh * 1.05 * shrink, sh * 1.05 * sinP * shrink, 0, 0, TAU);
     ctx.fill();
 
     const faces = [];
@@ -147,7 +150,17 @@
     }
     const isStatic = typeof fixedAngle === "number";
     const angle = isStatic ? fixedAngle : reduced ? 0.6 : (t / SPIN_MS) * TAU + index * 0.9;
-    drawModel(ctx, cw, ch, prepare(character), angle, isStatic ? 0.92 : 0.78);
+    let lift = 0;
+    const hopStart = hops.get(character.id);
+    if (!isStatic && hopStart) {
+      const p = (performance.now() - hopStart) / HOP_MS;
+      if (p >= 0 && p < 1) {
+        lift = 4 * p * (1 - p) * 0.42;
+      } else if (p >= 1) {
+        hops.delete(character.id);
+      }
+    }
+    drawModel(ctx, cw, ch, prepare(character), angle, isStatic ? 0.92 : 0.72, lift);
   }
 
   function frame(t) {
@@ -159,6 +172,9 @@
   }
 
   window.DailyCrossingViewer = {
+    hop(characterId) {
+      hops.set(characterId, performance.now());
+    },
     // 畫一張固定正面的角色圖（大廳按鈕的角色圖示用，設計與角色頁 3D 展示的正面相同）。
     drawStatic(canvas, characterId) {
       canvas.dataset.model3d = characterId;

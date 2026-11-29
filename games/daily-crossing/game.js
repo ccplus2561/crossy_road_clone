@@ -754,6 +754,7 @@
 
     document.body.classList.toggle("is-home", viewName === "home");
     document.body.classList.toggle("is-playing", viewName === "game");
+    document.body.classList.toggle("is-characters", viewName === "characters");
     if (viewName !== "game" && elements.resultOverlay) {
       elements.resultOverlay.hidden = true;
     }
@@ -833,6 +834,9 @@
     saveState();
     closeDock();
     renderAll();
+    if (window.DailyCrossingViewer) {
+      window.DailyCrossingViewer.hop(character.id);
+    }
     sound.click();
     showToast(`已選擇「${character.name}」作為夥伴。`);
   }

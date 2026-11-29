@@ -1116,3 +1116,7 @@ body.is-playing #game-canvas:focus, body.is-playing button:focus { outline: none
   .character-card .character-name { margin-top: 6px; font-size: 12px; }
   .character-check { top: 5px; right: 5px; width: 22px; height: 22px; font-size: 13px; }
 }
+
+/* 角色圖鑑：移除多餘標題列，整體往上收緊。 */
+body.is-characters .topbar { min-height: 60px; }
+body.is-characters #view-characters .page-heading { margin: 4px 0 16px; }
