@@ -36,12 +36,14 @@
           <section class="hero-copy" aria-label="遊戲大廳">
             <h1 id="home-title">天天過馬路<span>！</span></h1>
             <p class="hero-description">躲開車流、穿越河流，挑戰自己的最高紀錄！</p>
-
-            <div class="selected-mode-chip">
-              <span class="mode-chip-icon" aria-hidden="true">🛣️</span>
-              <span><small>目前遊戲模式</small><strong id="selected-mode-name">隨機天氣</strong><small class="selected-theme-copy">冒險主題：<b id="selected-theme-name">全部隨機</b></small></span>
-              <button class="text-button" type="button" data-view="modes">切換模式</button>
-            </div>
+            <div class="lobby-dock" id="lobby-dock" aria-label="冒險設定">
+          <div class="dock-pop" id="dock-pop" hidden></div>
+          <div class="dock-buttons">
+            <button class="dock-button" type="button" data-dock="theme" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-theme-icon" aria-hidden="true">🎲</span><span class="dock-text"><small>主題</small><strong id="dock-theme-name">全部隨機</strong></span></button>
+            <button class="dock-button" type="button" data-dock="character" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-character-icon" aria-hidden="true">🐥</span><span class="dock-text"><small>角色</small><strong id="dock-character-name">小雞</strong></span></button>
+            <button class="dock-button" type="button" data-dock="weather" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-weather-icon" aria-hidden="true">🎲</span><span class="dock-text"><small>天氣</small><strong id="dock-weather-name">隨機天氣</strong></span></button>
+          </div>
+        </div>
 
             <div class="hero-actions">
               <button class="button button-primary button-large" type="button" data-action="start-game">
@@ -55,14 +57,6 @@
               <canvas id="lobby-canvas"></canvas>
             </div>
           </section>
-        </div>
-      <div class="lobby-dock" id="lobby-dock" aria-label="冒險設定">
-          <div class="dock-pop" id="dock-pop" hidden></div>
-          <div class="dock-buttons">
-            <button class="dock-button" type="button" data-dock="theme" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-theme-icon" aria-hidden="true">🎲</span><span class="dock-text"><small>主題</small><strong id="dock-theme-name">全部隨機</strong></span></button>
-            <button class="dock-button" type="button" data-dock="character" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-character-icon" aria-hidden="true">🐥</span><span class="dock-text"><small>角色</small><strong id="dock-character-name">小雞</strong></span></button>
-            <button class="dock-button" type="button" data-dock="weather" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-weather-icon" aria-hidden="true">🎲</span><span class="dock-text"><small>天氣</small><strong id="dock-weather-name">隨機天氣</strong></span></button>
-          </div>
         </div>
       </section>
 

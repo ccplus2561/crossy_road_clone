@@ -763,6 +763,7 @@
     state.selectedMode = modeId;
     saveState();
     closeDock();
+    refreshLobbyDemo();
     renderModes();
     renderHUD();
     sound.click();
@@ -777,6 +778,7 @@
     state.selectedTheme = themeId;
     saveState();
     closeDock();
+    refreshLobbyDemo();
     renderModes();
     renderHUD();
     sound.click();
@@ -950,8 +952,6 @@
       card.classList.toggle("is-selected", selected);
       card.querySelector(".mode-select-label").textContent = selected ? "目前選擇 ✓" : "選擇模式";
     });
-    $("selected-mode-name").textContent = MODES[state.selectedMode].name;
-    $("selected-theme-name").textContent = THEMES[state.selectedTheme].name;
     elements.themeGrid.querySelectorAll("[data-theme]").forEach(card => {
       const selected = card.dataset.theme === state.selectedTheme;
       card.classList.toggle("is-selected", selected);
@@ -3855,6 +3855,13 @@
     const w = game.weather;
     const dt = Math.max(0, Math.min(100, t - w.last));
     w.last = t;
+    if (game.demoView && game.modeSeen !== state.selectedMode) {
+      // 大廳換了天氣選項：選「隨機天氣」就立刻抽一個新天氣。
+      if (game.modeSeen !== undefined && !fixedKey) {
+        w.nextAt = 0;
+      }
+      game.modeSeen = state.selectedMode;
+    }
     if (fixedKey) {
       // 固定天氣：直接朝目標天氣漸變；之後改回隨機時，過幾秒才會開始輪替。
       w.key = fixedKey;
@@ -3869,7 +3876,7 @@
       }
     }
     const goal = WEATHER_STATES[w.key];
-    const k = Math.min(1, dt * 0.0008);
+    const k = Math.min(1, dt * (game.demoView ? 0.002 : 0.0008));
     for (const name of ["night", "rain", "snow", "wind"]) {
       w[name] += (goal[name] - w[name]) * k;
     }
@@ -4588,6 +4595,19 @@
     }
   }
 
+  // 在大廳換了主題：背景動畫立刻換成新主題的世界；改天氣則由 updateWeather 接手漸變。
+  function refreshLobbyDemo() {
+    if (!lobbyContext || state.activeSession) {
+      return;
+    }
+    if (demoGame.themeId !== state.selectedTheme) {
+      resetDemoBoard();
+    }
+    if (lobby.reduced && demoGame.width) {
+      withDemo(() => drawGameScene(performance.now()));
+    }
+  }
+
   function lobbyLoop(ts) {
     if (!lobby.running) {
       return;
@@ -4595,6 +4615,9 @@
     lobby.raf = window.requestAnimationFrame(lobbyLoop);
     if (!demoGame.width && !resizeLobbyCanvas()) {
       return;
+    }
+    if (demoGame.themeId !== state.selectedTheme) {
+      resetDemoBoard();
     }
     const delta = demoGame.lastFrame ? Math.min((ts - demoGame.lastFrame) / 1000, 0.045) : 0;
     demoGame.lastFrame = ts;
