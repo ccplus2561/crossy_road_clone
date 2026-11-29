@@ -1007,3 +1007,60 @@ body.is-playing .session-mode-label {
   background: linear-gradient(180deg, #a7d7ea 0%, #dff1ec 100%);
 }
 .lobby-scene canvas { display: block; width: 100%; height: 100%; }
+
+
+/* ===== 大廳右下角：主題／角色／天氣快速切換 ===== */
+.lobby-dock { display: none; }
+body.is-home .lobby-dock {
+  position: absolute;
+  right: clamp(24px, 5vw, 82px);
+  bottom: clamp(28px, 5vh, 64px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+.dock-buttons { padding: 10px; display: flex; gap: 10px; border: 1px solid #fff; border-radius: 26px; background: rgba(255,255,255,.96); box-shadow: 0 22px 64px rgba(35,63,39,.17), 0 3px 12px rgba(35,63,39,.06); }
+.dock-button { min-width: 158px; padding: 10px 14px 10px 10px; display: flex; align-items: center; gap: 11px; border: 2px solid transparent; border-radius: 18px; background: #f4f9ef; color: var(--ink); font-family: inherit; text-align: left; cursor: pointer; transition: transform .18s, background .18s, border-color .18s; }
+.dock-button:hover { transform: translateY(-2px); background: #e9f3e3; }
+.dock-button[aria-expanded="true"] { border-color: var(--green); background: #fff; }
+.dock-icon { width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; border-radius: 15px; background: #fff; font-size: 27px; box-shadow: 0 2px 6px rgba(35,63,39,.08); }
+.dock-text { display: grid; gap: 2px; }
+.dock-text small { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.dock-text strong { font-size: 15px; }
+.dock-pop { width: min(460px, calc(100vw - 32px)); padding: 16px; border: 1px solid #fff; border-radius: 22px; background: rgba(255,255,255,.98); box-shadow: 0 22px 64px rgba(35,63,39,.2), 0 3px 12px rgba(35,63,39,.07); }
+.dock-pop[hidden] { display: none; }
+.dock-pop h3 { margin: 0 0 12px; font-size: 15px; }
+.dock-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dock-option { padding: 11px 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; border: 2px solid #e3ece0; border-radius: 14px; background: #fff; color: var(--ink); font-family: inherit; cursor: pointer; transition: transform .15s, background .15s; }
+.dock-option:hover { transform: translateY(-2px); background: #f5f9f1; }
+.dock-option span { font-size: 27px; line-height: 1.1; }
+.dock-option strong { font-size: 12px; }
+.dock-option.is-selected { border-color: var(--green); background: #eef7e8; }
+
+@media (max-width: 1100px) {
+  .dock-button { min-width: 82px; padding: 9px 10px; flex-direction: column; gap: 5px; text-align: center; }
+  .dock-text strong { display: none; }
+  .dock-text small { font-size: 12px; }
+}
+@media (max-width: 620px) {
+  body.is-home .lobby-dock { right: 12px; bottom: auto; top: 88px; flex-direction: column-reverse; align-items: flex-end; }
+  .dock-buttons { padding: 6px; flex-direction: column; gap: 6px; border-radius: 20px; }
+  .dock-button { min-width: 64px; padding: 7px 6px; }
+  .dock-icon { width: 42px; height: 42px; flex-basis: 42px; font-size: 24px; }
+  .dock-text small { font-size: 11px; }
+  .dock-pop { width: min(330px, calc(100vw - 24px)); }
+}
+
+/* ===== 冒險模式頁：返回大廳放左邊、放大 ===== */
+.page-heading-modes { justify-content: flex-start; gap: 22px; }
+.button-back { min-height: 56px; padding: 0 26px; border-radius: 16px; color: #fff; background: var(--green); box-shadow: 0 5px 0 var(--green-dark); font-size: 17px; }
+.button-back:hover { background: #579966; box-shadow: 0 7px 0 var(--green-dark); }
+.mode-art-rain { background: linear-gradient(135deg, #e3eef8, #b9d3ea); }
+.mode-art-snow { background: linear-gradient(135deg, #f1f8fd, #cfe6f4); }
+.mode-art-wind { background: linear-gradient(135deg, #e9f6ea, #bfe3c4); }
+@media (max-width: 620px) {
+  .page-heading.page-heading-modes { gap: 12px; }
+  .page-heading.page-heading-modes > .button-back { min-height: 48px; padding: 0 16px; font-size: 14px; }
+}

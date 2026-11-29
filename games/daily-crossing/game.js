@@ -6,18 +6,12 @@
   const STORAGE_KEY = "dailyCrossing.v1";
   const DEFAULT_NICKNAME = "旅人";
   const MODES = {
-    random: {
-      name: "隨機天氣",
-      description: "日夜晴雨隨時間自然變化。"
-    },
-    day: {
-      name: "日間",
-      description: "明亮的白天，看清每一條路。"
-    },
-    night: {
-      name: "深夜",
-      description: "在夜色之中，靠燈光辨認方向。"
-    }
+    random: { name: "隨機天氣", icon: "🎲", description: "日夜晴雨隨時間自然變化。" },
+    day: { name: "日間", icon: "☀️", description: "明亮的白天，看清每一條路。" },
+    night: { name: "深夜", icon: "🌙", description: "在夜色之中，靠燈光辨認方向。" },
+    rain: { name: "下雨", icon: "🌧️", description: "雨絲落下，路面濕漉漉的。" },
+    snow: { name: "下雪", icon: "❄️", description: "雪花紛飛，一片靜謐。" },
+    wind: { name: "起風", icon: "🍃", description: "風吹葉落，景物隨風搖擺。" }
   };
   const THEMES = {
     random: { name: "全部隨機" },
@@ -33,6 +27,7 @@
     halloween: { name: "萬聖夜" },
     xmas: { name: "聖誕" }
   };
+  const THEME_ICONS = { random: "🎲", classic: "🌳", polar: "🐧", desert: "🏜️", city: "🏙️", island: "🏝️", japan: "⛩️", jungle: "🦛", jurassic: "🦖", volcano: "🌋", halloween: "🎃", xmas: "🎄" };
   const RANDOM_THEME_IDS = ["classic", "polar", "desert", "city", "island", "japan", "jungle", "volcano", "jurassic", "halloween", "xmas"];
   // 新主題共用的設定：地面／道路／水面顏色、漂流物、散步的動物、天空顏色。
   const NEW_THEMES = { jungle: 1, volcano: 1, jurassic: 1, halloween: 1, xmas: 1 };
@@ -301,32 +296,11 @@
       subtitle: "畫面會不停往前，記得持續往前跳，不要停太久！"
     }
   };
-  const CHARACTERS = [
-    {
-      id: "chick",
-      name: "小雞",
-      emoji: "🐥",
-      description: "勇敢又好奇的新手夥伴。"
-    },
-    {
-      id: "turtle",
-      name: "慢慢龜",
-      emoji: "🐢",
-      description: "步調穩定，悠閒派代表。"
-    },
-    {
-      id: "fox",
-      name: "森林狐",
-      emoji: "🦊",
-      description: "機靈敏捷的森林旅伴。"
-    },
-    {
-      id: "robot",
-      name: "方塊機器人",
-      emoji: "🤖",
-      description: "來自遠方的機械小夥伴。"
-    }
-  ];
+  // 角色資料放在 characters/ 資料夾，由各檔案登記到 window.DailyCrossingCharacters；
+  // 萬一資料夾沒載入，至少保留預設的小雞，遊戲才不會壞掉。
+  const CHARACTERS = window.DailyCrossingCharacters && window.DailyCrossingCharacters.list.length
+    ? window.DailyCrossingCharacters.list
+    : [{ id: "chick", name: "小雞", emoji: "🐥", description: "勇敢又好奇的新手夥伴。", builtin: true }];
   const MISSIONS = [
     {
       id: "welcome",
@@ -690,6 +664,66 @@
       ? "已連接 MiniHub 分數服務時，這裡會顯示雲端最高分。"
       : "目前為獨立開啟模式，排行榜顯示本機紀錄。";
     $("mission-complete-count").textContent = `${getCompletedMissionCount()} / ${MISSIONS.length}`;
+    renderDock();
+  }
+
+  // 大廳右下角的「主題／角色／天氣」快速切換。
+  let dockOpen = null;
+
+  function dockOptions(kind) {
+    if (kind === "theme") {
+      return { title: "選擇冒險主題", attr: "data-theme", items: Object.keys(THEMES).map(id => ({ id, icon: THEME_ICONS[id] || "🎲", name: THEMES[id].name, selected: state.selectedTheme === id })) };
+    }
+    if (kind === "character") {
+      return { title: "選擇角色", attr: "data-character", items: CHARACTERS.map(c => ({ id: c.id, icon: c.emoji, name: c.name, selected: state.selectedCharacter === c.id })) };
+    }
+    return { title: "選擇天氣", attr: "data-mode", items: Object.keys(MODES).map(id => ({ id, icon: MODES[id].icon, name: MODES[id].name, selected: state.selectedMode === id })) };
+  }
+
+  function renderDock() {
+    const label = (id, icon, name) => {
+      const iconEl = $("dock-" + id + "-icon");
+      const nameEl = $("dock-" + id + "-name");
+      if (iconEl) {
+        iconEl.textContent = icon;
+      }
+      if (nameEl) {
+        nameEl.textContent = name;
+      }
+    };
+    label("theme", THEME_ICONS[state.selectedTheme] || "🎲", THEMES[state.selectedTheme].name);
+    const character = getCharacter(state.selectedCharacter);
+    label("character", character.emoji, character.name);
+    label("weather", MODES[state.selectedMode].icon, MODES[state.selectedMode].name);
+
+    const pop = $("dock-pop");
+    if (!pop) {
+      return;
+    }
+    document.querySelectorAll("[data-dock]").forEach(button => {
+      const kind = button.dataset.dock === "weather" ? "weather" : button.dataset.dock;
+      button.setAttribute("aria-expanded", String(dockOpen === kind));
+    });
+    if (!dockOpen) {
+      pop.hidden = true;
+      return;
+    }
+    const opt = dockOptions(dockOpen);
+    pop.innerHTML = `<h3>${opt.title}</h3><div class="dock-grid">${opt.items.map(item => `<button class="dock-option${item.selected ? " is-selected" : ""}" type="button" ${opt.attr}="${item.id}"><span aria-hidden="true">${item.icon}</span><strong>${item.name}</strong></button>`).join("")}</div>`;
+    pop.hidden = false;
+  }
+
+  function toggleDock(kind) {
+    dockOpen = dockOpen === kind ? null : kind;
+    renderDock();
+  }
+
+  function closeDock() {
+    if (!dockOpen) {
+      return;
+    }
+    dockOpen = null;
+    renderDock();
   }
 
   // 遊戲流程
@@ -732,6 +766,7 @@
       saveState();
     }
     renderAll();
+    closeDock();
     window.scrollTo(0, 0);
   }
 
@@ -742,6 +777,7 @@
 
     state.selectedMode = modeId;
     saveState();
+    closeDock();
     renderModes();
     renderHUD();
     sound.click();
@@ -755,6 +791,7 @@
 
     state.selectedTheme = themeId;
     saveState();
+    closeDock();
     renderModes();
     renderHUD();
     sound.click();
@@ -765,6 +802,7 @@
     const character = getCharacter(characterId);
     state.selectedCharacter = character.id;
     saveState();
+    closeDock();
     renderAll();
     sound.click();
     showToast(`已選擇「${character.name}」作為夥伴。`);
@@ -3732,8 +3770,12 @@
     ctx.fill();
 
     const character = getCharacter(state.selectedCharacter);
-    if (character.id !== "chick") {
+    if (!character.builtin) {
       const p = project(vx, base, vz);
+      if (typeof character.draw === "function") {
+        character.draw(ctx, { x: p.x, y: p.y, s: p.s, hop, t });
+        return;
+      }
       ctx.font = `${Math.round(p.s * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
@@ -3763,6 +3805,8 @@
 
   // 天空顏色：跟著角色目前所在的主題慢慢變化（叢林翠綠、火山橘紅、萬聖夜紫、聖誕淡藍）。
   // 天氣：白天、夜晚、下雨、下雪會隨時間自動切換，進入新天氣時會跳出提示。
+  // 天氣按鈕選了日間、深夜、下雨、下雪、起風就固定在那種天氣；隨機天氣才會自動輪替。
+  const WEATHER_LOCK = { day: "day", night: "night", rain: "rain", snow: "snow", wind: "wind" };
   const WEATHER_STATES = {
     day: { night: 0, rain: 0, snow: 0, wind: 0.3, msg: "☀️ 天亮了，晴朗的白天" },
     night: { night: 1, rain: 0, snow: 0, wind: 0.3, msg: "🌙 夜晚來臨，天色變暗了" },
@@ -3832,23 +3876,21 @@
 
   function updateWeather(t) {
     fxT = t;
-    // 隨機天氣：日夜晴雨隨機輪替；日間：只有白天的天氣；深夜：只有夜晚的天氣。大廳的示範畫面固定當作隨機天氣。
-    const modeId = game.demoView ? "random" : state.selectedMode;
-    const nightMode = modeId === "night";
-    const dayMode = modeId === "day";
+    const fixedKey = WEATHER_LOCK[state.selectedMode] || null;
     if (!game.weather) {
-      let key = nightMode ? "night" : "day";
-      if (modeId === "random" && !game.demoView) {
-        const all = Object.keys(WEATHER_STATES);
-        key = all[Math.floor(Math.random() * all.length)];
-      }
+      const all = Object.keys(WEATHER_STATES);
+      const key = fixedKey || (game.demoView ? "day" : all[Math.floor(Math.random() * all.length)]);
       game.weather = Object.assign({ key, last: t, nextAt: t + 25000 }, { night: WEATHER_STATES[key].night, rain: WEATHER_STATES[key].rain, snow: WEATHER_STATES[key].snow, wind: WEATHER_STATES[key].wind });
     }
     const w = game.weather;
     const dt = Math.max(0, Math.min(100, t - w.last));
     w.last = t;
-    if (t >= w.nextAt) {
-      const keys = Object.keys(WEATHER_STATES).filter(k => k !== w.key && (nightMode ? k.startsWith("night") : dayMode ? !k.startsWith("night") : true));
+    if (fixedKey) {
+      // 固定天氣：直接朝目標天氣漸變；之後改回隨機時，過幾秒才會開始輪替。
+      w.key = fixedKey;
+      w.nextAt = t + 8000;
+    } else if (t >= w.nextAt) {
+      const keys = Object.keys(WEATHER_STATES).filter(k => k !== w.key);
       w.key = keys[Math.floor(Math.random() * keys.length)];
       w.nextAt = t + 30000 + Math.random() * 15000;
       if (!game.demoView && state.activeSession && !game.over) {
@@ -4634,6 +4676,16 @@
 
   // 輸入
   function handleClick(event) {
+    const dockButton = event.target.closest("[data-dock]");
+    if (dockButton) {
+      toggleDock(dockButton.dataset.dock);
+      sound.click();
+      return;
+    }
+    if (dockOpen && !event.target.closest(".lobby-dock")) {
+      closeDock();
+    }
+
     const viewButton = event.target.closest("[data-view]");
     if (viewButton) {
       event.preventDefault();
@@ -4709,6 +4761,10 @@
     }
 
     if (event.key === "Escape") {
+      if (dockOpen) {
+        closeDock();
+        return;
+      }
       if (state.isPaused) {
         resumeSession();
       } else if (state.activeSession) {

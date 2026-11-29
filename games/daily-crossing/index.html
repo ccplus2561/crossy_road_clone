@@ -8,6 +8,11 @@
   <title>天天過馬路｜遊戲大廳</title>
   <link rel="stylesheet" href="style.css">
   <script src="audio.js" defer></script>
+  <script src="characters/registry.js" defer></script>
+  <script src="characters/chick.js" defer></script>
+  <script src="characters/turtle.js" defer></script>
+  <script src="characters/fox.js" defer></script>
+  <script src="characters/robot.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
@@ -51,14 +56,25 @@
             </div>
           </section>
         </div>
+      <div class="lobby-dock" id="lobby-dock" aria-label="冒險設定">
+          <div class="dock-pop" id="dock-pop" hidden></div>
+          <div class="dock-buttons">
+            <button class="dock-button" type="button" data-dock="theme" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-theme-icon" aria-hidden="true">🎲</span><span class="dock-text"><small>主題</small><strong id="dock-theme-name">全部隨機</strong></span></button>
+            <button class="dock-button" type="button" data-dock="character" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-character-icon" aria-hidden="true">🐥</span><span class="dock-text"><small>角色</small><strong id="dock-character-name">小雞</strong></span></button>
+            <button class="dock-button" type="button" data-dock="weather" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-weather-icon" aria-hidden="true">🎲</span><span class="dock-text"><small>天氣</small><strong id="dock-weather-name">隨機天氣</strong></span></button>
+          </div>
+        </div>
       </section>
 
       <section class="view" id="view-modes" aria-labelledby="modes-title" hidden>
-        <div class="page-heading"><div><h1 id="modes-title">選擇冒險模式</h1></div><button class="button button-soft" type="button" data-view="home">← 返回大廳</button></div>
+        <div class="page-heading page-heading-modes"><button class="button button-back" type="button" data-view="home">← 返回大廳</button><div><h1 id="modes-title">選擇冒險模式</h1></div></div>
         <div class="mode-grid" id="mode-grid">
           <button class="mode-card is-selected" type="button" data-mode="random"><span class="mode-art mode-art-classic">🎲</span><span class="mode-tag">推薦入門</span><strong>隨機天氣</strong><small>日夜晴雨隨時間自然變化。</small><span class="mode-select-label">目前選擇 ✓</span></button>
           <button class="mode-card" type="button" data-mode="day"><span class="mode-art mode-art-time">☀️</span><span class="mode-tag">清晰視野</span><strong>日間</strong><small>明亮的白天，看清每一條路。</small><span class="mode-select-label">選擇模式</span></button>
           <button class="mode-card" type="button" data-mode="night"><span class="mode-art mode-art-night">🌙</span><span class="mode-tag">進階體驗</span><strong>深夜</strong><small>在夜色之中，靠燈光辨認方向。</small><span class="mode-select-label">選擇模式</span></button>
+          <button class="mode-card" type="button" data-mode="rain"><span class="mode-art mode-art-rain">🌧️</span><span class="mode-tag">氛圍天氣</span><strong>下雨</strong><small>雨絲落下，路面濕漉漉的。</small><span class="mode-select-label">選擇模式</span></button>
+          <button class="mode-card" type="button" data-mode="snow"><span class="mode-art mode-art-snow">❄️</span><span class="mode-tag">氛圍天氣</span><strong>下雪</strong><small>雪花紛飛，一片靜謐。</small><span class="mode-select-label">選擇模式</span></button>
+          <button class="mode-card" type="button" data-mode="wind"><span class="mode-art mode-art-wind">🍃</span><span class="mode-tag">氛圍天氣</span><strong>起風</strong><small>風吹葉落，景物隨風搖擺。</small><span class="mode-select-label">選擇模式</span></button>
         </div>
         <section class="adventure-themes" aria-labelledby="themes-title">
           <div class="themes-heading"><div><h2 id="themes-title">冒險主題</h2><p>選擇這趟旅程要探索的世界風景。</p></div></div>
@@ -121,8 +137,6 @@
         </section>
       </section>
     </main>
-
-    <footer class="footer-note"><span>DAILY CROSSING</span><span>享受每一次小小冒險 <b>✦</b></span></footer>
   </div>
 
   <nav class="bottom-nav" aria-label="主要導覽">
