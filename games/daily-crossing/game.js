@@ -4398,7 +4398,7 @@
         waterFall = true;
       } else {
         game.player.x += platform.direction * platform.speed * delta;
-        // 左右兩側不會結束遊戲：被帶到邊緣時停在邊界（紅色提示會亮起），木頭漂走後才會落水。
+        // 左右兩側不會結束遊戲：被帶到邊緣時停在邊界（琥珀色提示會亮起），木頭漂走後才會落水。
         game.player.x = Math.max(-X_LIMIT, Math.min(X_LIMIT, game.player.x));
       }
     } else {
@@ -4445,7 +4445,7 @@
     }
   }
 
-  // 角色太靠近左右兩側時，該側畫面邊緣漸漸亮起紅色提示。
+  // 角色太靠近左右兩側時，該側畫面邊緣漸漸亮起琥珀色提示。
   const EDGE_WARN_START = 6.5;
   function updateEdgeWarning() {
     const left = elements.edgeLeft;
