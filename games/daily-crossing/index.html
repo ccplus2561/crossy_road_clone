@@ -128,7 +128,11 @@
         <section class="session-stage panel" id="game-stage" aria-label="遊戲場地">
           <canvas id="game-canvas" aria-label="點擊畫面讓小雞往前跳，避開車輛"></canvas>
           <div id="game-chick-sprite" class="hero-chicken game-chick-sprite" aria-hidden="true"><i class="chicken-comb"></i><i class="chicken-eye"></i><i class="chicken-beak"></i><i class="chicken-wing"></i><i class="chicken-foot foot-a"></i><i class="chicken-foot foot-b"></i></div>
-          <div class="game-stage-hint"><span>點擊場地空白處或按空白鍵前進</span><span>方向鍵 ← → 可左右移動</span><span>停太久畫面會追上小雞！</span></div>
+          <div class="edge-warn edge-left" id="edge-left" aria-hidden="true"></div>
+          <div class="edge-warn edge-right" id="edge-right" aria-hidden="true"></div>
+          <button class="move-button move-left" type="button" data-move="-1" aria-label="向左移動">◀</button>
+          <button class="move-button move-right" type="button" data-move="1" aria-label="向右移動">▶</button>
+          <div class="game-stage-hint"><span>點擊場地空白處或按空白鍵前進</span><span>方向鍵 ← → 或左右滑動可左右移動</span><span>停太久畫面會追上小雞！</span></div>
         </section>
       </section>
     </main>

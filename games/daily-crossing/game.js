@@ -335,6 +335,8 @@
     gameChickSprite: $("game-chick-sprite"),
     themeGrid: $("theme-grid"),
     lobbyCanvas: $("lobby-canvas"),
+    edgeLeft: $("edge-left"),
+    edgeRight: $("edge-right"),
     resultOverlay: $("result-overlay"),
     pauseButton: $("pause-button")
   };
@@ -1359,9 +1361,9 @@
   const DEMO_LIMIT = 4;
   const CAM = { height: 8.4, back: 5, pitch: (52 * Math.PI) / 180, playerY: 0.66 };
   const FAR_ROWS = 28;
-  // 畫面自動前進的速度（排/秒）。停下來約 2.5 秒內就會被追上，之後隨距離加快。
-  const SCROLL_BASE_SPEED = 0.36;
-  const SCROLL_EXTRA_MAX = 0.3;
+  // 畫面自動前進的速度（排/秒）。比原本再慢一些，之後隨距離慢慢加快。
+  const SCROLL_BASE_SPEED = 0.26;
+  const SCROLL_EXTRA_MAX = 0.22;
   const SLOW_LIMIT = 0.5;
   const CAR_WRAP = 16.5;
   const LOG_WRAP = 16;
@@ -4396,10 +4398,8 @@
         waterFall = true;
       } else {
         game.player.x += platform.direction * platform.speed * delta;
-        if (game.player.x < -X_LIMIT - 0.45 || game.player.x > X_LIMIT + 0.45) {
-          waterFall = true;
-          drifted = true;
-        }
+        // 左右兩側不會結束遊戲：被帶到邊緣時停在邊界（紅色提示會亮起），木頭漂走後才會落水。
+        game.player.x = Math.max(-X_LIMIT, Math.min(X_LIMIT, game.player.x));
       }
     } else {
       game.player.ridingPlatform = null;
@@ -4426,7 +4426,7 @@
     }
 
     if (state.activeSession && !state.isPaused) {
-      const { hitCar, carHit, waterFall, drifted } = stepWorld(delta, SCROLL_BASE_SPEED + Math.min(SCROLL_EXTRA_MAX, game.player.z * 0.006));
+      const { hitCar, carHit, waterFall, drifted } = stepWorld(delta, SCROLL_BASE_SPEED + Math.min(SCROLL_EXTRA_MAX, game.player.z * 0.0045));
       const tooSlow = game.scroll - game.player.z > SLOW_LIMIT;
       if (carHit || waterFall || tooSlow) {
         game.hitCar = hitCar;
@@ -4438,10 +4438,25 @@
       }
     }
 
+    updateEdgeWarning();
     drawGameScene(timestamp);
     if (game.running) {
       game.frame = window.requestAnimationFrame(gameLoop);
     }
+  }
+
+  // 角色太靠近左右兩側時，該側畫面邊緣漸漸亮起紅色提示。
+  const EDGE_WARN_START = 6.5;
+  function updateEdgeWarning() {
+    const left = elements.edgeLeft;
+    const right = elements.edgeRight;
+    if (!left || !right) {
+      return;
+    }
+    const x = game.vis ? game.vis.x : 0;
+    const level = side => Math.max(0, Math.min(1, (side * x - EDGE_WARN_START) / (X_LIMIT - EDGE_WARN_START)));
+    left.style.opacity = String(level(-1).toFixed(2));
+    right.style.opacity = String(level(1).toFixed(2));
   }
 
   // ===== 大廳示範：電腦自動玩目前選擇的冒險主題（沙漠就是沙漠、南極就是南極，畫面與正式遊戲相同） =====
@@ -4857,9 +4872,45 @@
     document.addEventListener("click", handleClick);
     document.addEventListener("keydown", handleKeydown);
     if (elements.gameCanvas) {
+      // 滑鼠：按下就前進。手機／觸控：點一下前進，左右滑動（或按 ◀ ▶）左右移動。
+      const SWIPE_STEP = 34;
+      let touch = null;
       elements.gameCanvas.addEventListener("pointerdown", event => {
         event.preventDefault();
-        movePlayer(0, true);
+        if (event.pointerType === "mouse") {
+          movePlayer(0, true);
+          return;
+        }
+        touch = { id: event.pointerId, startX: event.clientX, startY: event.clientY, lastX: event.clientX, swiped: false };
+      });
+      elements.gameCanvas.addEventListener("pointermove", event => {
+        if (!touch || touch.id !== event.pointerId) {
+          return;
+        }
+        const dx = event.clientX - touch.lastX;
+        if (Math.abs(dx) >= SWIPE_STEP) {
+          movePlayer(dx > 0 ? 1 : -1, false);
+          touch.lastX = event.clientX;
+          touch.swiped = true;
+        }
+      });
+      const endTouch = event => {
+        if (!touch || touch.id !== event.pointerId) {
+          return;
+        }
+        const moved = Math.hypot(event.clientX - touch.startX, event.clientY - touch.startY);
+        if (event.type === "pointerup" && !touch.swiped && moved < 14) {
+          movePlayer(0, true);
+        }
+        touch = null;
+      };
+      elements.gameCanvas.addEventListener("pointerup", endTouch);
+      elements.gameCanvas.addEventListener("pointercancel", endTouch);
+      document.querySelectorAll("[data-move]").forEach(button => {
+        button.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          movePlayer(Number(button.dataset.move), false);
+        });
       });
     }
     window.addEventListener("resize", () => {

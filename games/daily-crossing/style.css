@@ -1059,3 +1059,26 @@ body.is-playing .session-mode-label {
 .character-art { height: 190px; }
 .character-art::after { display: none; }
 @media (max-width: 620px) { .character-art { height: 150px; } }
+
+
+/* 遊戲中：避免手機點擊時閃出藍色（點擊高亮／文字選取），並讓左右滑動不會捲動頁面。 */
+body.is-playing, body.is-playing * {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.is-playing #game-canvas { touch-action: none; }
+body.is-playing #game-canvas:focus, body.is-playing button:focus { outline: none; }
+
+/* 靠近左右兩側時，該側邊緣漸漸亮起紅色提示（不會結束遊戲）。 */
+.edge-warn { position: absolute; top: 0; bottom: 0; width: min(34%, 220px); z-index: 3; opacity: 0; pointer-events: none; }
+.edge-left { left: 0; background: linear-gradient(90deg, rgba(235,40,40,.62), rgba(235,40,40,.22) 55%, transparent); }
+.edge-right { right: 0; background: linear-gradient(270deg, rgba(235,40,40,.62), rgba(235,40,40,.22) 55%, transparent); }
+
+/* 手機的左右移動按鈕（只在觸控裝置顯示）。 */
+.move-button { display: none; position: absolute; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 4; width: 62px; height: 62px; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.72); color: var(--green-dark); font-size: 24px; box-shadow: 0 4px 14px rgba(35,63,39,.2); touch-action: manipulation; }
+.move-button:active { background: rgba(255,255,255,.95); transform: scale(.94); }
+.move-left { left: 14px; }
+.move-right { right: 14px; }
+@media (pointer: coarse), (max-width: 620px) { .move-button { display: grid; } }
