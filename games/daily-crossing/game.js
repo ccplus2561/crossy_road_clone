@@ -1004,20 +1004,12 @@
   function renderCharacters() {
     elements.characterGrid.innerHTML = CHARACTERS.map(character => {
       const selected = state.selectedCharacter === character.id;
-      const label = selected ? "使用中 ✓" : "選擇角色";
-      const buttonClass = selected ? "button button-soft" : "button button-dark";
-      const status = selected ? "目前使用中" : "可直接選用";
-
       return `
-        <article class="character-card character-${character.id}${selected ? " is-current" : ""}">
-          <div class="character-art" aria-hidden="true"><canvas class="character-3d" data-model3d="${character.id}"></canvas></div>
+        <button class="character-card character-${character.id}${selected ? " is-current" : ""}" type="button" data-character="${character.id}" aria-pressed="${selected}" aria-label="選擇${character.name}">
+          <span class="character-art" aria-hidden="true"><canvas class="character-3d" data-model3d="${character.id}"></canvas></span>
           <strong class="character-name">${character.name}</strong>
-          <small class="character-desc">${character.description}</small>
-          <span class="character-status-label">${status}</span>
-          <div class="character-status">
-            <button class="${buttonClass}" type="button" data-character="${character.id}" ${selected ? "disabled" : ""}>${label}</button>
-          </div>
-        </article>
+          <span class="character-check" aria-hidden="true">✓</span>
+        </button>
       `;
     }).join("");
   }

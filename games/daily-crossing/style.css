@@ -1097,3 +1097,22 @@ body.is-playing #game-canvas:focus, body.is-playing button:focus { outline: none
 /* 大廳角色按鈕：顯示角色 3D 模型的正面 */
 #dock-character-canvas { display: block; width: 100%; height: 100%; }
 #dock-character-icon { overflow: hidden; }
+
+/* 角色圖鑑：一行 5 個，圖卡只保留 3D 展示與名稱，點擊立即套用。 */
+.character-grid { grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.character-card { position: relative; min-height: 0; padding: 10px 10px 12px; font: inherit; color: var(--ink); cursor: pointer; text-align: center; border: 2px solid var(--line); transition: transform .15s, box-shadow .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+.character-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(42,73,48,.12); }
+.character-card:active { transform: scale(.97); }
+.character-card.is-current { border: 2px solid #5fa86a; background: #fbfef9; }
+.character-card .character-art { height: 150px; display: block; }
+.character-card .character-name { display: block; margin-top: 10px; font-size: 15px; }
+.character-check { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: none; place-items: center; border-radius: 50%; background: #4c8b5a; color: #fff; font-size: 16px; font-weight: 800; box-shadow: 0 3px 8px rgba(35,63,39,.3); }
+.character-card.is-current .character-check { display: grid; }
+@media (max-width: 900px) { .character-card .character-art { height: 120px; } .character-card .character-name { font-size: 13px; } }
+@media (max-width: 620px) {
+  .character-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .character-card { padding: 6px 6px 9px; border-radius: 15px; }
+  .character-card .character-art { height: 92px; }
+  .character-card .character-name { margin-top: 6px; font-size: 12px; }
+  .character-check { top: 5px; right: 5px; width: 22px; height: 22px; font-size: 13px; }
+}
