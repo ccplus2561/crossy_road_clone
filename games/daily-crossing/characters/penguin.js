@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "penguin",
+  category: "animal",
   name: "企鵝",
   emoji: "🐧",
   description: "穿著燕尾服的冰原紳士。",

@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "pumpkin",
+  category: "fantasy",
   name: "南瓜幽靈",
   emoji: "🎃",
   description: "頂著發光南瓜頭的萬聖節小鬼。",

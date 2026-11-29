@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "panda",
+  category: "animal",
   name: "胖胖熊貓",
   emoji: "🐼",
   description: "圓滾滾、愛吃竹子的黑白朋友。",

@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "monkey",
+  category: "animal",
   name: "調皮猴",
   emoji: "🐵",
   description: "上竄下跳、永遠閒不下來的小搗蛋。",

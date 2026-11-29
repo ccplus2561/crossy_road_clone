@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "frog",
+  category: "animal",
   name: "呱呱蛙",
   emoji: "🐸",
   description: "一跳就是兩格的跳躍高手。",

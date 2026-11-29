@@ -1006,7 +1006,10 @@
   }
 
   function renderCharacters() {
-    elements.characterGrid.innerHTML = CHARACTERS.map(character => {
+    const categories = (window.DailyCrossingCharacters && window.DailyCrossingCharacters.categories) || [{ id: "other", name: "其他", icon: "⭐" }];
+    const known = new Set(categories.map(item => item.id));
+    const fallbackId = known.has("other") ? "other" : categories[0].id;
+    const renderCard = character => {
       const selected = state.selectedCharacter === character.id;
       return `
         <button class="character-card character-${character.id}${selected ? " is-current" : ""}" type="button" data-character="${character.id}" aria-pressed="${selected}" aria-label="選擇${character.name}">
@@ -1014,6 +1017,24 @@
           <strong class="character-name">${character.name}</strong>
           <span class="character-check" aria-hidden="true">✓</span>
         </button>
+      `;
+    };
+    elements.characterGrid.innerHTML = categories.map(category => {
+      const members = CHARACTERS.filter(character => (known.has(character.category) ? character.category : fallbackId) === category.id);
+      if (!members.length) {
+        return "";
+      }
+      return `
+        <section class="character-category" data-category="${category.id}">
+          <div class="character-category-head">
+            <h2><span aria-hidden="true">${category.icon}</span> ${category.name}<small>${members.length}</small></h2>
+            <div class="character-scroll-buttons">
+              <button type="button" class="character-scroll-btn" data-scroll-row="-1" aria-label="${category.name}向左捲動">‹</button>
+              <button type="button" class="character-scroll-btn" data-scroll-row="1" aria-label="${category.name}向右捲動">›</button>
+            </div>
+          </div>
+          <div class="character-row">${members.map(renderCard).join("")}</div>
+        </section>
       `;
     }).join("");
   }
@@ -4774,6 +4795,13 @@
     const themeButton = event.target.closest("[data-theme]");
     if (themeButton) {
       chooseTheme(themeButton.dataset.theme);
+      return;
+    }
+
+    const scrollButton = event.target.closest("[data-scroll-row]");
+    if (scrollButton) {
+      const row = scrollButton.closest(".character-category").querySelector(".character-row");
+      row.scrollBy({ left: Number(scrollButton.dataset.scrollRow) * row.clientWidth * 0.8, behavior: "smooth" });
       return;
     }
 

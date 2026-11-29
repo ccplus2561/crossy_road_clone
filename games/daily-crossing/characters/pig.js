@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "pig",
+  category: "animal",
   name: "粉紅豬",
   emoji: "🐷",
   description: "胖嘟嘟、跑起來搖搖晃晃。",

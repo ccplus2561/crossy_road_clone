@@ -1,6 +1,7 @@
 // 小雞：預設角色。遊戲內的外觀由 game.js 內建的像素小雞繪製（builtin: true）；model 供角色頁 3D 展示使用。
 window.DailyCrossingCharacters.register({
   id: "chick",
+  category: "animal",
   name: "小雞",
   emoji: "🐥",
   description: "勇敢又好奇的新手夥伴。",

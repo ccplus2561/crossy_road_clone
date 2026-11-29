@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "unicorn",
+  category: "fantasy",
   name: "彩虹獨角獸",
   emoji: "🦄",
   description: "額頭閃著金光、尾巴拖著彩虹的夢幻坐騎。",

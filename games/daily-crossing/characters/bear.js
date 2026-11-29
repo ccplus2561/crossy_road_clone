@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "bear",
+  category: "animal",
   name: "棕熊",
   emoji: "🐻",
   description: "憨厚力大的森林守護者。",

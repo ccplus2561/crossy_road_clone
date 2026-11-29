@@ -168,7 +168,16 @@
       return;
     }
     raf = window.requestAnimationFrame(frame);
-    document.querySelectorAll("canvas[data-model3d]:not([data-static])").forEach((canvas, i) => drawCanvas(canvas, t, i));
+    const vw = window.innerWidth || 0;
+    const vh = window.innerHeight || 0;
+    document.querySelectorAll("canvas[data-model3d]:not([data-static])").forEach((canvas, i) => {
+      // 橫向捲動列中看不到的角色不用重畫，省效能。
+      const rect = canvas.getBoundingClientRect();
+      if (rect.right < 0 || rect.left > vw || rect.bottom < 0 || rect.top > vh) {
+        return;
+      }
+      drawCanvas(canvas, t, i);
+    });
   }
 
   window.DailyCrossingViewer = {

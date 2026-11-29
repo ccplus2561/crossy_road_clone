@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "cow",
+  category: "animal",
   name: "乳牛",
   emoji: "🐮",
   description: "一身斑點、悠哉自在的牧場明星。",

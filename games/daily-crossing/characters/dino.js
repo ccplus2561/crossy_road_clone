@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "dino",
+  category: "animal",
   name: "小恐龍",
   emoji: "🦖",
   description: "帶著背刺的遠古冒險家。",

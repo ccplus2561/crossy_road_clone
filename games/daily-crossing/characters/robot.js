@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "robot",
+  category: "fantasy",
   name: "方塊機器人",
   emoji: "🤖",
   description: "來自遠方的機械小夥伴。",

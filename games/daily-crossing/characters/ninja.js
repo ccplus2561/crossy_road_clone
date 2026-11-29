@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "ninja",
+  category: "people",
   name: "暗影忍者",
   emoji: "🥷",
   description: "身手矯健、來去無聲的黑衣刺客。",

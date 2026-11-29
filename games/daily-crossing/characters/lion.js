@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "lion",
+  category: "animal",
   name: "小獅王",
   emoji: "🦁",
   description: "鬃毛飄逸、氣勢十足的草原之王。",

@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "duck",
+  category: "animal",
   name: "黃小鴨",
   emoji: "🦆",
   description: "搖搖擺擺的水邊老朋友。",

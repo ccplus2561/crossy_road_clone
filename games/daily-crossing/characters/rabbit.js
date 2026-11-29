@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "rabbit",
+  category: "animal",
   name: "小白兔",
   emoji: "🐰",
   description: "蹦蹦跳跳的長耳朵夥伴。",

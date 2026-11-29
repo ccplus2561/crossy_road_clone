@@ -1,5 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "cat",
+  category: "animal",
   name: "橘貓",
   emoji: "🐱",
   description: "慵懶又好奇的街角小老虎。",
