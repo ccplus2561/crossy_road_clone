@@ -1082,3 +1082,12 @@ body.is-playing #game-canvas:focus, body.is-playing button:focus { outline: none
 .move-left { left: 14px; }
 .move-right { right: 14px; }
 @media (pointer: coarse), (max-width: 620px) { .move-button { display: grid; } }
+
+.character-penguin .character-art { background: #e3edf8; }
+.character-rabbit .character-art { background: #fde8ee; }
+.character-panda .character-art { background: #e8f1e4; }
+.character-cat .character-art { background: #fff0d9; }
+.character-frog .character-art { background: #e2f5dc; }
+.character-pig .character-art { background: #ffe6ec; }
+.character-duck .character-art { background: #fff7cf; }
+.character-dino .character-art { background: #e9f4d9; }

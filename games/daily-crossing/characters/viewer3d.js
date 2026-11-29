@@ -66,10 +66,11 @@
     const cosA = Math.cos(angle);
     const sinP = Math.sin(PITCH);
     const cosP = Math.cos(PITCH);
-    const size = Math.max(info.height, info.radius * 2);
-    const scale = Math.min(w, h) * 0.72 / size;
+    const extentV = info.height * cosP + info.radius * 2 * sinP;
+    const size = Math.max(extentV, info.radius * 2);
+    const scale = Math.min(w, h) * 0.78 / size;
     const cx = w / 2;
-    const cy = h * 0.56 + (info.height * 0.5 * cosP) * scale * 0.5;
+    const cy = h / 2 + (info.height * 0.5 * cosP) * scale - info.radius * sinP * scale * 0.0;
 
     const toScreen = (x, y, z) => {
       const rx = x * cosA + z * sinA;

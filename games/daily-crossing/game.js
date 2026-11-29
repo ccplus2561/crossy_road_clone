@@ -3760,6 +3760,21 @@
     return row.type === "river" || row.type === "water" ? ROW_TOP.river + 0.28 : ROW_TOP[row.type];
   }
 
+  // 角色模型：依「由遠到近」排序（鏡頭在後方上方），並縮放到適合一格的大小。
+  const playerModelCache = new Map();
+  function getPlayerModel(character) {
+    if (playerModelCache.has(character.id)) {
+      return playerModelCache.get(character.id);
+    }
+    const height = Math.max(0.5, ...character.model.map(b => b[4]));
+    const scale = Math.min(1.15, 1.1 / height);
+    const depth = b => -0.79 * (b[1] + b[4]) / 2 + 0.62 * (b[2] + b[5]) / 2;
+    const boxes = character.model.slice().sort((a, b) => (depth(b) - depth(a)) || (Math.abs(b[0] + b[3]) - Math.abs(a[0] + a[3])));
+    const result = { boxes, scale };
+    playerModelCache.set(character.id, result);
+    return result;
+  }
+
   function drawPlayer(ctx, t) {
     const vx = game.vis.x;
     const vz = game.vis.z;
@@ -3776,6 +3791,14 @@
 
     const character = getCharacter(state.selectedCharacter);
     if (!character.builtin) {
+      // 有立體模型的角色：用方塊畫出來。角色面向前方（遠離鏡頭），所以畫面中只會看到背影。
+      if (character.model && character.model.length && typeof character.draw !== "function") {
+        const m = getPlayerModel(character);
+        m.boxes.forEach(b => {
+          drawBox(ctx, vx + b[0] * m.scale, vx + b[3] * m.scale, base + b[1] * m.scale, base + b[4] * m.scale, vz + b[2] * m.scale, vz + b[5] * m.scale, b[6]);
+        });
+        return;
+      }
       const p = project(vx, base, vz);
       if (typeof character.draw === "function") {
         character.draw(ctx, { x: p.x, y: p.y, s: p.s, hop, t });
