@@ -652,15 +652,12 @@
     renderDock();
   }
 
-  // 大廳右下角的「主題／角色／天氣」快速切換。
+  // 大廳的「角色／主題／天氣」快速切換：角色會進入角色頁，主題與天氣的選單顯示在資訊卡右側（上方畫面的空白處）。
   let dockOpen = null;
 
   function dockOptions(kind) {
     if (kind === "theme") {
       return { title: "選擇冒險主題", attr: "data-theme", items: Object.keys(THEMES).map(id => ({ id, icon: THEME_ICONS[id] || "🎲", name: THEMES[id].name, selected: state.selectedTheme === id })) };
-    }
-    if (kind === "character") {
-      return { title: "選擇角色", attr: "data-character", items: CHARACTERS.map(c => ({ id: c.id, icon: c.emoji, name: c.name, selected: state.selectedCharacter === c.id })) };
     }
     return { title: "選擇天氣", attr: "data-mode", items: Object.keys(MODES).map(id => ({ id, icon: MODES[id].icon, name: MODES[id].name, selected: state.selectedMode === id })) };
   }
@@ -694,8 +691,37 @@
       return;
     }
     const opt = dockOptions(dockOpen);
+    pop.dataset.kind = dockOpen;
     pop.innerHTML = `<h3>${opt.title}</h3><div class="dock-grid">${opt.items.map(item => `<button class="dock-option${item.selected ? " is-selected" : ""}" type="button" ${opt.attr}="${item.id}"><span aria-hidden="true">${item.icon}</span><strong>${item.name}</strong></button>`).join("")}</div>`;
     pop.hidden = false;
+    positionDockPop();
+  }
+
+  // 選單固定顯示在資訊卡右側；右側放不下（手機）時改顯示在資訊卡上方。
+  function positionDockPop() {
+    const pop = $("dock-pop");
+    const card = document.querySelector("#view-home .hero-copy");
+    if (!pop || pop.hidden || !card) {
+      return;
+    }
+    const rect = card.getBoundingClientRect();
+    const gap = 14;
+    const sideRoom = window.innerWidth - rect.right - gap - 16;
+    if (sideRoom >= 300) {
+      pop.classList.remove("is-above");
+      pop.style.left = `${Math.round(rect.right + gap)}px`;
+      pop.style.right = "auto";
+      pop.style.width = `${Math.min(520, Math.round(sideRoom))}px`;
+      pop.style.bottom = `${Math.round(window.innerHeight - rect.bottom)}px`;
+      pop.style.maxHeight = `${Math.round(Math.max(rect.height, 300))}px`;
+    } else {
+      pop.classList.add("is-above");
+      pop.style.left = `${Math.round(rect.left)}px`;
+      pop.style.right = `${Math.round(window.innerWidth - rect.right)}px`;
+      pop.style.width = "auto";
+      pop.style.bottom = `${Math.round(window.innerHeight - rect.top + 10)}px`;
+      pop.style.maxHeight = `${Math.max(180, Math.round(rect.top - 90))}px`;
+    }
   }
 
   function toggleDock(kind) {
@@ -749,6 +775,13 @@
     if (viewName === "characters") {
       state.viewedCharacters = true;
       saveState();
+    }
+    if (window.DailyCrossingViewer) {
+      if (viewName === "characters") {
+        window.DailyCrossingViewer.start();
+      } else {
+        window.DailyCrossingViewer.stop();
+      }
     }
     renderAll();
     closeDock();
@@ -968,7 +1001,7 @@
 
       return `
         <article class="character-card character-${character.id}${selected ? " is-current" : ""}">
-          <div class="character-art" aria-hidden="true">${character.emoji}</div>
+          <div class="character-art" aria-hidden="true"><canvas class="character-3d" data-model3d="${character.id}"></canvas></div>
           <strong class="character-name">${character.name}</strong>
           <small class="character-desc">${character.description}</small>
           <span class="character-status-label">${status}</span>
@@ -4671,11 +4704,16 @@
   function handleClick(event) {
     const dockButton = event.target.closest("[data-dock]");
     if (dockButton) {
-      toggleDock(dockButton.dataset.dock);
+      if (dockButton.dataset.dock === "character") {
+        closeDock();
+        showView("characters");
+      } else {
+        toggleDock(dockButton.dataset.dock);
+      }
       sound.click();
       return;
     }
-    if (dockOpen && !event.target.closest(".lobby-dock")) {
+    if (dockOpen && !event.target.closest(".lobby-dock, .dock-pop")) {
       closeDock();
     }
 
@@ -4825,6 +4863,7 @@
       });
     }
     window.addEventListener("resize", () => {
+      positionDockPop();
       resizeGameCanvas();
       if (resizeLobbyCanvas() && !lobby.running && lobby.reduced) {
         withDemo(() => drawGameScene(performance.now()));

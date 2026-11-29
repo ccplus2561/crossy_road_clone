@@ -13,4 +13,10 @@ window.DailyCrossingCharacters.register({
   //   ctx.fillStyle = "#e8643c";
   //   ctx.fillRect(x - s * 0.25, y - s * 0.6, s * 0.5, s * 0.6);
   // }
+
+  // 選填：角色頁的 3D 展示模型（會自動慢慢旋轉）。每個方塊為 [x0, y0, z0, x1, y1, z1, "#顏色"]，
+  // y 向上、角色面向 +z、腳底在 y = 0、中心在 x = z = 0。範例請看 chick.js。不寫就顯示 emoji。
+  // model: [
+  //   [-0.3, 0, -0.3, 0.3, 0.6, 0.3, "#e8643c"]
+  // ]
 });

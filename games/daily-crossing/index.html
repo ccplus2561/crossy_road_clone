@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="audio.js" defer></script>
   <script src="characters/registry.js" defer></script>
+  <script src="characters/viewer3d.js" defer></script>
   <script src="characters/chick.js" defer></script>
   <script src="characters/turtle.js" defer></script>
   <script src="characters/fox.js" defer></script>
@@ -37,10 +38,9 @@
             <h1 id="home-title">天天過馬路<span>！</span></h1>
             <p class="hero-description">躲開車流、穿越河流，挑戰自己的最高紀錄！</p>
             <div class="lobby-dock" id="lobby-dock" aria-label="冒險設定">
-          <div class="dock-pop" id="dock-pop" hidden></div>
           <div class="dock-buttons">
+            <button class="dock-button" type="button" data-dock="character"><span class="dock-icon" id="dock-character-icon" aria-hidden="true">🐥</span><span class="dock-text"><small>角色</small><strong id="dock-character-name">小雞</strong></span></button>
             <button class="dock-button" type="button" data-dock="theme" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-theme-icon" aria-hidden="true">🎲</span><span class="dock-text"><small>主題</small><strong id="dock-theme-name">全部隨機</strong></span></button>
-            <button class="dock-button" type="button" data-dock="character" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-character-icon" aria-hidden="true">🐥</span><span class="dock-text"><small>角色</small><strong id="dock-character-name">小雞</strong></span></button>
             <button class="dock-button" type="button" data-dock="weather" aria-haspopup="true" aria-expanded="false"><span class="dock-icon" id="dock-weather-icon" aria-hidden="true">🎲</span><span class="dock-text"><small>天氣</small><strong id="dock-weather-name">隨機天氣</strong></span></button>
           </div>
         </div>
@@ -58,6 +58,7 @@
             </div>
           </section>
         </div>
+        <div class="dock-pop" id="dock-pop" hidden></div>
       </section>
 
       <section class="view" id="view-modes" aria-labelledby="modes-title" hidden>
@@ -90,7 +91,7 @@
       </section>
 
       <section class="view" id="view-characters" aria-labelledby="characters-title" hidden>
-        <div class="page-heading"><div><span class="section-kicker">CHARACTER COLLECTION</span><h1 id="characters-title">角色圖鑑</h1><p>選擇喜歡的夥伴，一起出發。</p></div></div>
+        <div class="page-heading page-heading-modes"><button class="button button-back" type="button" data-view="home">← 返回大廳</button><div><span class="section-kicker">CHARACTER COLLECTION</span><h1 id="characters-title">角色圖鑑</h1><p>選擇喜歡的夥伴，一起出發。</p></div></div>
         <div class="collection-summary"><span>所有夥伴皆可直接選用</span></div>
         <div class="character-grid" id="character-grid"></div>
       </section>
