@@ -1003,44 +1003,45 @@
 
     if (type === "river" || type === "water") {
       const direction = randomForRow(z + 39) > 0.5 ? 1 : -1;
-      const count = 7;
-      for (let i = 0; i < count; i += 1) {
-        // 南北極的海面上，浮冰之外也會有船隻可以搭。
-        const boat = theme === "polar" && randomForRow(z + i + 63) < 0.45;
-        const banana = theme === "island" && randomForRow(z + i + 63) < 0.45;
-        const themed = THEME_PLATFORMS[theme];
-        const sp = themed ? themed[Math.floor(randomForRow(z + i + 63) * themed.length)] : null;
-        row.platforms.push({
-          id: `${z}-${i}`,
-          x: (i - (count - 1) / 2) * 5.3 + (randomForRow(z + i + 45) - 0.5) * 0.5,
-          width: sp ? sp[1] + randomForRow(z + i + 51) * 0.5
-            : boat ? 2.3 + randomForRow(z + i + 51) * 0.6
-            : theme === "japan" ? 2.3 + randomForRow(z + i + 51) * 0.6
-            : theme === "island" ? (banana ? 2.7 : 2.2) + randomForRow(z + i + 51) * 0.55
-            : 1.7 + randomForRow(z + i + 51) * 1.25,
-          direction,
-          speed: 0.34 + randomForRow(z + i + 57) * 0.28,
-          kind: sp ? sp[0] : theme === "japan" ? "yakata" : theme === "island" ? (banana ? "banana" : "canoe") : boat ? "boat" : "ice",
-          color: ["#d9473f", "#2f6fb3", "#e8943a", "#2f8f83"][Math.floor(randomForRow(z + i + 69) * 4)]
-        });
-      }
-      // 偶爾在漂流物之間加入 2～3 個固定的一格荷葉／石頭，分散在左、中、右不同區域。
+      // 偶爾整排改成固定的荷葉／石頭踏腳石；這種排不放船、木筏、南瓜等會移動的物件。
       const stillRow = k => k > 0 && randomForRow(k + 301) < 0.22;
       if (stillRow(z) && !stillRow(z - 1)) {
         const pool = STILL_PLATFORMS[theme] || STILL_PLATFORMS.classic;
-        const zs = randomForRow(z + 305) < 0.5 ? [-6.5, 0, 6.5] : [-4.5, 4.5];
-        zs.forEach((zx, i) => {
+        for (let i = 0; i < 7; i += 1) {
           const sp = pool[Math.floor(randomForRow(z + i + 311) * pool.length)];
           row.platforms.push({
             id: `${z}-s${i}`,
-            x: zx + (randomForRow(z + i + 321) - 0.5) * 3,
+            x: (i - 3) * 3.1 + (randomForRow(z + i + 321) - 0.5) * 0.9,
             width: 1.0 + randomForRow(z + i + 327) * 0.12,
             direction: 1,
             speed: 0,
             kind: sp[0],
             color: ["#d9473f", "#2f6fb3", "#e8943a", "#2f8f83"][Math.floor(randomForRow(z + i + 69) * 4)]
           });
-        });
+        }
+      } else {
+        // 會移動的船隻／木筏／南瓜：長度隨機 1～3 格，3 格的很少（約 12%）。
+        let cursor = -16;
+        for (let i = 0; cursor < 16; i += 1) {
+          const lr = randomForRow(z * 3.3 + i * 7.7 + 601);
+          const cells = lr < 0.38 ? 1 : lr < 0.88 ? 2 : 3;
+          const width = cells + randomForRow(z + i + 51) * 0.2;
+          // 南北極的海面上，浮冰之外也會有船隻可以搭。
+          const boat = theme === "polar" && randomForRow(z + i + 63) < 0.45;
+          const banana = theme === "island" && randomForRow(z + i + 63) < 0.45;
+          const themed = THEME_PLATFORMS[theme];
+          const sp = themed ? themed[Math.floor(randomForRow(z + i + 63) * themed.length)] : null;
+          row.platforms.push({
+            id: `${z}-${i}`,
+            x: cursor + width / 2,
+            width,
+            direction,
+            speed: 0.34 + randomForRow(z + i + 57) * 0.28,
+            kind: sp ? sp[0] : theme === "japan" ? "yakata" : theme === "island" ? (banana ? "banana" : "canoe") : boat ? "boat" : "ice",
+            color: ["#d9473f", "#2f6fb3", "#e8943a", "#2f8f83"][Math.floor(randomForRow(z + i + 69) * 4)]
+          });
+          cursor += width + 1.4 + randomForRow(z * 2.1 + i * 5.3 + 611) * 1.8;
+        }
       }
     }
 
