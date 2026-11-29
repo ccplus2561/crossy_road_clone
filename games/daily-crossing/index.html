@@ -34,7 +34,7 @@
 
             <div class="selected-mode-chip">
               <span class="mode-chip-icon" aria-hidden="true">🛣️</span>
-              <span><small>目前遊戲模式</small><strong id="selected-mode-name">經典漫遊</strong><small class="selected-theme-copy">冒險主題：<b id="selected-theme-name">全部隨機</b></small></span>
+              <span><small>目前遊戲模式</small><strong id="selected-mode-name">隨機天氣</strong><small class="selected-theme-copy">冒險主題：<b id="selected-theme-name">全部隨機</b></small></span>
               <button class="text-button" type="button" data-view="modes">切換模式</button>
             </div>
 
@@ -54,17 +54,17 @@
       </section>
 
       <section class="view" id="view-modes" aria-labelledby="modes-title" hidden>
-        <div class="page-heading"><div><span class="section-kicker">PICK YOUR ROUTE</span><h1 id="modes-title">選擇冒險模式</h1><p>不同路線，帶來不同的挑戰節奏。</p></div><button class="button button-soft" type="button" data-view="home">← 返回大廳</button></div>
+        <div class="page-heading"><div><h1 id="modes-title">選擇冒險模式</h1></div><button class="button button-soft" type="button" data-view="home">← 返回大廳</button></div>
         <div class="mode-grid" id="mode-grid">
-          <button class="mode-card is-selected" type="button" data-mode="classic"><span class="mode-art mode-art-classic">🌳</span><span class="mode-tag">推薦入門</span><strong>經典漫遊</strong><small>自在探索，熟悉每一條路線。</small><span class="mode-select-label">目前選擇 ✓</span></button>
-          <button class="mode-card" type="button" data-mode="time"><span class="mode-art mode-art-time">⏱️</span><span class="mode-tag">速度挑戰</span><strong>限時衝刺</strong><small>在時間壓力下，挑戰更快節奏。</small><span class="mode-select-label">選擇模式</span></button>
-          <button class="mode-card" type="button" data-mode="night"><span class="mode-art mode-art-night">🌙</span><span class="mode-tag">進階體驗</span><strong>夜行挑戰</strong><small>在夜色之中，留意每個方向。</small><span class="mode-select-label">選擇模式</span></button>
+          <button class="mode-card is-selected" type="button" data-mode="random"><span class="mode-art mode-art-classic">🎲</span><span class="mode-tag">推薦入門</span><strong>隨機天氣</strong><small>日夜晴雨隨時間自然變化。</small><span class="mode-select-label">目前選擇 ✓</span></button>
+          <button class="mode-card" type="button" data-mode="day"><span class="mode-art mode-art-time">☀️</span><span class="mode-tag">清晰視野</span><strong>日間</strong><small>明亮的白天，看清每一條路。</small><span class="mode-select-label">選擇模式</span></button>
+          <button class="mode-card" type="button" data-mode="night"><span class="mode-art mode-art-night">🌙</span><span class="mode-tag">進階體驗</span><strong>深夜</strong><small>在夜色之中，靠燈光辨認方向。</small><span class="mode-select-label">選擇模式</span></button>
         </div>
         <section class="adventure-themes" aria-labelledby="themes-title">
-          <div class="themes-heading"><div><span class="section-kicker">WORLD THEMES</span><h2 id="themes-title">冒險主題</h2><p>選擇這趟旅程要探索的世界風景。</p></div></div>
+          <div class="themes-heading"><div><h2 id="themes-title">冒險主題</h2><p>選擇這趟旅程要探索的世界風景。</p></div></div>
           <div class="theme-grid" id="theme-grid">
             <button class="theme-card is-selected" type="button" data-theme="random"><span class="theme-art theme-art-random">🎲</span><span class="theme-copy"><strong>全部隨機（預設）</strong><small>每次探索不同世界</small></span><span class="theme-select-label">目前選擇 ✓</span></button>
-            <button class="theme-card" type="button" data-theme="classic"><span class="theme-art theme-art-classic">🌳</span><span class="theme-copy"><strong>經典（含河川）</strong><small>草地、道路與漂流木</small></span><span class="theme-select-label">選擇主題</span></button>
+            <button class="theme-card" type="button" data-theme="classic"><span class="theme-art theme-art-classic">🌳</span><span class="theme-copy"><strong>經典</strong><small>草地、道路與漂流木</small></span><span class="theme-select-label">選擇主題</span></button>
             <button class="theme-card" type="button" data-theme="polar"><span class="theme-art theme-art-polar">🐧</span><span class="theme-copy"><strong>南北極</strong><small>企鵝、北極熊、冰山與船隻</small></span><span class="theme-select-label">選擇主題</span></button>
             <button class="theme-card" type="button" data-theme="desert"><span class="theme-art theme-art-desert">🏜️</span><span class="theme-copy"><strong>沙漠</strong><small>駱駝、金字塔與綠洲</small></span><span class="theme-select-label">選擇主題</span></button>
             <button class="theme-card" type="button" data-theme="city"><span class="theme-art theme-art-city">🏙️</span><span class="theme-copy"><strong>都市</strong><small>房子、高樓、行人與腳踏車</small></span><span class="theme-select-label">選擇主題</span></button>
@@ -110,7 +110,7 @@
       <section class="view session-view" id="view-game" aria-label="天天過馬路遊戲" hidden>
         <div class="session-toolbar">
           <button class="button button-soft" type="button" data-action="exit-session">← 離開挑戰</button>
-          <div class="session-mode-label"><span>目前模式</span><strong id="session-mode-name">經典漫遊</strong><small id="session-theme-name">主題：全部隨機</small></div>
+          <div class="session-mode-label"><span>目前模式</span><strong id="session-mode-name">隨機天氣</strong><small id="session-theme-name">主題：全部隨機</small></div>
           <div class="session-score"><span>前進步數</span><strong id="session-score">0</strong></div>
           <button class="button button-dark" id="pause-button" type="button" data-action="pause-session">Ⅱ 暫停</button>
         </div>
@@ -148,7 +148,7 @@
       <div class="result-reason-pill"><small>結束原因</small><strong id="result-reason">被車撞到</strong></div>
       <p class="result-subtitle" id="result-subtitle">再試一次，看看能不能走得更遠。</p>
       <div class="result-score"><small>本次前進步數</small><strong id="result-score">0</strong><span>步</span></div>
-      <div class="result-detail"><span>最高紀錄<strong id="result-best">0</strong></span><span>選擇模式<strong id="result-mode">經典漫遊</strong></span><span>使用角色<strong id="result-character">小雞</strong></span></div>
+      <div class="result-detail"><span>最高紀錄<strong id="result-best">0</strong></span><span>選擇模式<strong id="result-mode">隨機天氣</strong></span><span>使用角色<strong id="result-character">小雞</strong></span></div>
       <div class="result-actions"><button class="button button-primary button-large" type="button" data-action="restart-session">再玩一次</button><button class="button button-outline button-large" type="button" data-action="return-home">回到大廳</button></div>
     </section>
   </div>

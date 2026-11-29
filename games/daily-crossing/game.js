@@ -6,22 +6,22 @@
   const STORAGE_KEY = "dailyCrossing.v1";
   const DEFAULT_NICKNAME = "旅人";
   const MODES = {
-    classic: {
-      name: "經典漫遊",
-      description: "自在探索，熟悉每一條路線。"
+    random: {
+      name: "隨機天氣",
+      description: "日夜晴雨隨時間自然變化。"
     },
-    time: {
-      name: "限時衝刺",
-      description: "在時間壓力下，挑戰更快節奏。"
+    day: {
+      name: "日間",
+      description: "明亮的白天，看清每一條路。"
     },
     night: {
-      name: "夜行挑戰",
-      description: "在夜色之中，留意每個方向。"
+      name: "深夜",
+      description: "在夜色之中，靠燈光辨認方向。"
     }
   };
   const THEMES = {
     random: { name: "全部隨機" },
-    classic: { name: "經典（含河川）" },
+    classic: { name: "經典" },
     polar: { name: "南北極" },
     desert: { name: "沙漠" },
     city: { name: "都市" },
@@ -99,6 +99,171 @@
   };
   let fxT = 0; // 場景動畫用的時間（毫秒），每次繪製時更新。
   let fxWind = 0.3; // 目前風力（0.3 微風 ～ 1 大風），由天氣系統更新。
+
+  // 夜間燈光：畫場景時先登記光源，等夜色濾鏡畫完後再用「加亮」混合疊上去，
+  // 這樣路燈、車燈、船燈在深夜裡才會真的發亮。
+  const nightLights = [];
+  function lightsOn() {
+    return !!(game.weather && game.weather.night > 0.04);
+  }
+  // 圓形光暈；pool 為 true 時壓扁成貼地的光圈（照在路面、水面上）。
+  function addLight(wx, wy, wz, radius, rgb, alpha, opt) {
+    if (!lightsOn()) {
+      return;
+    }
+    const p = project(wx, wy, wz);
+    const r = radius * p.s;
+    if (p.x < -r || p.x > game.width + r || p.y < -r || p.y > game.height + r) {
+      return;
+    }
+    const o = opt || {};
+    const flick = o.flick ? 0.88 + 0.12 * Math.sin(fxT * 0.009 + o.flick * 12.9) : 1;
+    nightLights.push({ t: 0, x: p.x, y: p.y, r, c: rgb, a: alpha * flick, pool: !!o.pool });
+  }
+  // 亮起來的窗戶、招牌：直接貼在牆面上的發光矩形。
+  function addRectLight(wx0, wx1, wy0, wy1, wz, rgb, alpha) {
+    if (!lightsOn()) {
+      return;
+    }
+    const a = project(wx0, wy1, wz);
+    const b = project(wx1, wy0, wz);
+    if (b.x < 0 || a.x > game.width || b.y < 0 || a.y > game.height) {
+      return;
+    }
+    nightLights.push({ t: 2, x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, c: rgb, a: alpha });
+  }
+  // 車頭燈的光束：從車頭沿行進方向照在地面上，越遠越寬越淡。
+  function addBeam(x, y, z, dir, len, w0, w1, rgb, alpha) {
+    if (!lightsOn()) {
+      return;
+    }
+    const x2 = x + dir * len;
+    const pts = [project(x, y, z - w0), project(x2, y, z - w1), project(x2, y, z + w1), project(x, y, z + w0)];
+    const minX = Math.min(pts[0].x, pts[1].x);
+    const maxX = Math.max(pts[0].x, pts[1].x);
+    if (maxX < 0 || minX > game.width) {
+      return;
+    }
+    nightLights.push({ t: 1, pts, c: rgb, a: alpha });
+  }
+  function addVehicleLights(car, row, top) {
+    if (!lightsOn()) {
+      return;
+    }
+    const z = row.z;
+    const d = car.direction;
+    let front;
+    let back = null;
+    let y = top + 0.24;
+    let len = 2.4;
+    let wide = 0.55;
+    let glow = 0.55;
+    if (car.kind === "train") {
+      const h = car.len * 0.33;
+      front = d > 0 ? car.x + h + 0.55 : car.x - h - 0.55;
+      y = top + 0.4;
+      len = 5.5;
+      wide = 0.9;
+      glow = 0.9;
+    } else if (car.kind === "bike") {
+      front = car.x + d * 0.46;
+      back = car.x - d * 0.46;
+      y = top + 0.4;
+      len = 1.5;
+      wide = 0.35;
+      glow = 0.35;
+    } else if (car.kind === "raptor" || car.kind === "trex" || car.kind === "trike") {
+      return;
+    } else {
+      front = car.x + d * (car.len / 2);
+      back = car.x - d * (car.len / 2);
+      len = car.kind === "sport" ? 3 : 2.4;
+    }
+    addBeam(front, top + 0.012, z, d, len, 0.16, wide, "255,236,170", 0.55);
+    addLight(front, y, z - 0.22, glow, "255,240,190", 0.9);
+    if (back !== null) {
+      addLight(back, y, z - 0.22, 0.34, "255,60,50", 0.75);
+    }
+  }
+  // 河上漂流物的燈：船隻掛提燈，屋形船點紅燈籠，其他漂流物只有淡淡的微光，夜裡才看得清楚。
+  function drawPlatformLight(ctx, platform, row, top) {
+    const z = row.z;
+    const d = platform.direction;
+    const x0 = platform.x - platform.width / 2;
+    const x1 = platform.x + platform.width / 2;
+    const kind = platform.kind;
+    const lantern = (lx, base) => {
+      drawBox(ctx, lx - 0.02, lx + 0.02, top + base, top + base + 0.34, z - 0.02, z + 0.02, "#3d4650");
+      drawBox(ctx, lx - 0.08, lx + 0.08, top + base + 0.34, top + base + 0.5, z - 0.08, z + 0.08, "#ffe9a0", { top: "#fff8d0", side: "#e8c870" });
+      addLight(lx, top + base + 0.42, z - 0.05, 1.5, "255,214,120", 0.95, { flick: lx + z });
+      addLight(lx, top + 0.02, z, 1.6, "255,214,120", 0.5, { pool: true });
+    };
+    if (kind === "boat") {
+      lantern(d > 0 ? x1 - 0.1 : x0 + 0.1, 0.28);
+    } else if (kind === "canoe") {
+      lantern(d > 0 ? x1 - 0.35 : x0 + 0.35, 0.3);
+    } else if (kind === "banana") {
+      lantern(d > 0 ? x1 - 0.1 : x0 + 0.1, 0.38);
+    } else if (kind === "yakata") {
+      for (const lx of [x0 + 0.17, x1 - 0.17]) {
+        addLight(lx, top + 0.4, z - 0.1, 1.3, "255,80,60", 0.9, { flick: lx + z });
+        addLight(lx, top + 0.02, z, 1.4, "255,90,60", 0.4, { pool: true });
+      }
+      addRectLight(x0 + 0.42, x1 - 0.42, top + 0.28, top + 0.46, z - 0.23, "255,232,160", 0.5);
+    } else if (kind === "pumpkin") {
+      addLight(platform.x, top + 0.2, z - 0.2, 1.5, "255,150,40", 0.9, { flick: platform.x + z });
+    } else if (kind === "sleigh") {
+      addLight(platform.x, top + 0.4, z - 0.1, 1.3, "255,205,120", 0.6, { flick: platform.x });
+    } else if (kind === "coffin") {
+      addLight(platform.x, top + 0.2, z - 0.1, 1.1, "170,120,255", 0.45);
+    } else if (kind === "trunk" || kind === "ice" || kind === undefined || kind === "log") {
+      addLight(platform.x, top + 0.2, z, 1.0, "200,230,255", 0.3);
+    }
+  }
+  function drawNightLights(ctx) {
+    const n = game.weather ? game.weather.night : 0;
+    if (n < 0.04 || !nightLights.length) {
+      nightLights.length = 0;
+      return;
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const L of nightLights) {
+      const a = Math.min(1, L.a * n);
+      if (L.t === 1) {
+        const p = L.pts;
+        const g = ctx.createLinearGradient((p[0].x + p[3].x) / 2, (p[0].y + p[3].y) / 2, (p[1].x + p[2].x) / 2, (p[1].y + p[2].y) / 2);
+        g.addColorStop(0, `rgba(${L.c},${a})`);
+        g.addColorStop(1, `rgba(${L.c},0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(p[0].x, p[0].y);
+        for (let i = 1; i < 4; i += 1) {
+          ctx.lineTo(p[i].x, p[i].y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (L.t === 2) {
+        ctx.fillStyle = `rgba(${L.c},${a})`;
+        ctx.fillRect(L.x, L.y, L.w, L.h);
+      } else {
+        ctx.save();
+        ctx.translate(L.x, L.y);
+        if (L.pool) {
+          ctx.scale(1, 0.5);
+        }
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, L.r);
+        g.addColorStop(0, `rgba(${L.c},${a})`);
+        g.addColorStop(0.35, `rgba(${L.c},${a * 0.35})`);
+        g.addColorStop(1, `rgba(${L.c},0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(-L.r, -L.r, L.r * 2, L.r * 2);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+    nightLights.length = 0;
+  }
 
   // 風的搖晃：回傳「高度 h 處」往下風處偏移的量。越高晃得越多，
   // 相位會隨高度與位置錯開，看起來像風從樹梢一層層吹過去。
@@ -223,7 +388,7 @@
   function createDefaultState() {
     return {
       nickname: DEFAULT_NICKNAME,
-      selectedMode: "classic",
+      selectedMode: "random",
       selectedTheme: "random",
       selectedCharacter: "chick",
       bestScore: 0,
@@ -1231,6 +1396,7 @@
     const x0 = car.x - half;
     const x1 = car.x + half;
     flat(ctx, x0 + 0.1, x1 + 0.1, top + 0.004, z - 0.28, z + 0.36, "rgba(24,32,34,.24)");
+    addVehicleLights(car, row, top);
     if (car.kind === "train") {
       drawTrain(ctx, car, row, top);
       return;
@@ -1874,6 +2040,11 @@
   }
 
   function drawLog(ctx, platform, row, top) {
+    drawLogBody(ctx, platform, row, top);
+    drawPlatformLight(ctx, platform, row, top);
+  }
+
+  function drawLogBody(ctx, platform, row, top) {
     const z = row.z;
     const x0 = platform.x - platform.width / 2;
     const x1 = platform.x + platform.width / 2;
@@ -1926,6 +2097,10 @@
     // bs：以 ox 為中心、sc 倍縮放的方塊（用來畫成群的小物件）。
     const bs = (ox, sc, dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
       bx(ox + dx0 * sc, ox + dx1 * sc, dy0 * sc, dy1 * sc, dz0 * sc, dz1 * sc, color, o);
+    // 夜間燈光：lt 圓形光暈、lp 貼地光圈、lr 發亮的窗戶／招牌（座標都跟著物件的位置與縮放）。
+    const lt = (dx, dy, dz, rad, col, a, fl) => addLight(x + dx * k, top + dy * k, z + dz * k, rad * k, col, a, { flick: fl });
+    const lp = (dx, rad, col, a) => addLight(x + dx * k, top + 0.01, z, rad * k, col, a, { pool: true });
+    const lr = (dx0, dx1, dy0, dy1, dz, col, a) => addRectLight(x + dx0 * k, x + dx1 * k, top + dy0 * k, top + dy1 * k, z + dz * k, col, a);
     const penguin = (ox, sc) => {
       bs(ox, sc, -0.12, -0.02, 0, 0.05, -0.2, -0.04, "#f39a43");
       bs(ox, sc, 0.02, 0.12, 0, 0.05, -0.2, -0.04, "#f39a43");
@@ -2133,6 +2308,7 @@
         bs(ox, sc, -0.14, -0.06, 0.16, 0.24, -0.205, -0.2, "#ffd34a");
         bs(ox, sc, 0.06, 0.14, 0.16, 0.24, -0.205, -0.2, "#ffd34a");
         bs(ox, sc, -0.1, 0.1, 0.06, 0.1, -0.205, -0.2, "#ffd34a");
+        lt(ox, 0.18 * sc, -0.12 * sc, 0.9 * sc, "255,160,40", 0.85, ox + 2);
       };
       const list = [
         () => { swayOn = true; // 枯樹與蝙蝠
@@ -2168,6 +2344,8 @@
           bx(-0.14, 0.14, 1.2, 1.5, -0.14, 0.14, glow > 0.95 ? "#ffd88a" : "#ffb13a", { top: "#ffe3ab", side: "#d9892a" });
           bx(-0.18, 0.18, 1.5, 1.58, -0.18, 0.18, "#2b2b36");
           bx(-0.08, 0.08, 0.15, 0.3, -0.07, 0.07, "#2b2b36");
+          lt(0, 1.35, 0, 1.7, "255,170,60", 0.95, r + 1);
+          lp(0, 1.6, "255,170,60", 0.45);
         },
         () => { // 小墓室
           bx(-0.6, 0.6, 0, 0.8, -0.4, 0.4, "#7d8190", { top: "#9aa0ad", side: "#5a5e6c" });
@@ -2446,6 +2624,9 @@
           for (let rr = 0; rr < rows; rr += 1) {
             const on = randomForRow(z * 5.1 + item.x * 1.3 + c * 3.7 + rr * 7.9) < lit;
             bx(-hw + c * cw + cw * 0.22, -hw + (c + 1) * cw - cw * 0.22, y0 + rr * rh + rh * 0.2, y0 + (rr + 1) * rh - rh * 0.25, -hd - 0.025, -hd, on ? "#ffe9a0" : "#9cc3d8");
+            if (on) {
+              lr(-hw + c * cw + cw * 0.22, -hw + (c + 1) * cw - cw * 0.22, y0 + rr * rh + rh * 0.2, y0 + (rr + 1) * rh - rh * 0.25, -hd - 0.03, "255,226,140", 0.55);
+            }
           }
         }
       };
@@ -2463,6 +2644,8 @@
         bx(0, 0.34, 1.42, 1.48, -0.025, 0.025, "#3d4650");
         bx(0.26, 0.42, 1.36, 1.44, -0.06, 0.06, "#fff3b0", { top: "#ffffff" });
         bx(-0.09, 0.09, 0, 0.1, -0.09, 0.09, "#4a525b");
+        lt(0.34, 1.4, 0, 1.5, "255,226,150", 0.9, r + 1);
+        lp(0.34, 1.8, "255,226,150", 0.5);
       };
       const trafficLight = () => {
         bx(-0.03, 0.03, 0, 1.1, -0.03, 0.03, "#3d4650");
@@ -2470,6 +2653,8 @@
         bx(-0.05, 0.05, 1.26, 1.34, -0.09, -0.08, "#e24b4b");
         bx(-0.05, 0.05, 1.14, 1.22, -0.09, -0.08, "#f5c518");
         bx(-0.05, 0.05, 1.02, 1.1, -0.09, -0.08, "#4cc46a");
+        const tl = [["255,70,60", 1.3], ["255,200,60", 1.18], ["90,230,120", 1.06]][Math.floor(fxT / 2200 + r * 7) % 3];
+        lt(0, tl[1], -0.1, 0.9, tl[0], 0.95);
       };
       const roadSign = () => {
         bx(-0.025, 0.025, 0, 1.05, -0.025, 0.025, "#8a949c");
@@ -2527,6 +2712,9 @@
           bx(-0.4, -0.05, 0.08, 0.4, -0.385, -0.38, "#bfe3f0");
           bx(0.1, 0.4, 0.08, 0.4, -0.385, -0.38, "#bfe3f0");
           bx(-0.3, 0.3, 0.58, 0.74, -0.395, -0.38, "#fff3b0");
+          lr(-0.3, 0.3, 0.58, 0.74, -0.4, "255,236,150", 0.5);
+          lr(-0.4, -0.05, 0.08, 0.4, -0.39, "255,240,190", 0.35);
+          lr(0.1, 0.4, 0.08, 0.4, -0.39, "255,240,190", 0.35);
         },
         lamp,
         () => { // 公車亭
@@ -2588,6 +2776,8 @@
         bs(ox, sc, -0.26, 0.26, 0.74, 0.82, -0.26, 0.26, "#8a8e96", { top: "#a8acb4" });
         bs(ox, sc, -0.16, 0.16, 0.82, 0.9, -0.16, 0.16, "#8a8e96", { top: "#a8acb4" });
         bs(ox, sc, -0.05, 0.05, 0.9, 1.0, -0.05, 0.05, "#9a9ea6");
+        lt(ox, 0.6 * sc, -0.1 * sc, 1.0 * sc, "255,200,100", 0.9, ox + 3);
+        lp(ox, 1.2 * sc, "255,200,100", 0.35);
       };
       const bamboo = (ox, h) => {
         bx(ox - 0.05, ox + 0.05, 0, h, -0.05, 0.05, "#6fae4a", { top: "#8fcb68", side: "#4f8a32" });
@@ -2654,6 +2844,7 @@
             bx(n - 0.07, n + 0.07, 0.88, 0.9, -0.06, 0.06, "#d8b04a");
             bx(n - 0.1, n + 0.1, 1.0, 1.04, -0.095, -0.09, "#2b2b30");
             bx(n - 0.1, n + 0.1, 1.08, 1.12, -0.095, -0.09, "#2b2b30");
+            lt(n, 1.05, -0.1, 0.9, "255,90,60", 0.85, n + 5);
           }
         },
         () => { swayOn = true; bamboo(-0.3, 1.8); bamboo(-0.1, 2.2); bamboo(0.12, 1.6); bamboo(0.32, 2.0); },
@@ -2825,6 +3016,7 @@
           bx(-0.3, 0.3, 1.2, 1.28, -0.3, 0.3, "#3d4650");
           bx(-0.14, 0.14, 1.28, 1.5, -0.14, 0.14, "#fff3b0", { top: "#fff8d0" });
           bx(-0.2, 0.2, 1.5, 1.6, -0.2, 0.2, "#e24b4b");
+          lt(0, 1.39, 0, 2.8, "255,244,190", 1.0, r + 4);
         },
         () => { // 貝殼與海星
           bx(-0.28, 0.2, 0, 0.05, -0.08, 0.08, "#f08a3c");
@@ -3640,16 +3832,23 @@
 
   function updateWeather(t) {
     fxT = t;
-    const nightMode = state.selectedMode === "night" && !game.demoView;
+    // 隨機天氣：日夜晴雨隨機輪替；日間：只有白天的天氣；深夜：只有夜晚的天氣。大廳的示範畫面固定當作隨機天氣。
+    const modeId = game.demoView ? "random" : state.selectedMode;
+    const nightMode = modeId === "night";
+    const dayMode = modeId === "day";
     if (!game.weather) {
-      const key = nightMode ? "night" : "day";
-      game.weather = Object.assign({ key, last: t, nextAt: t + 25000 }, { night: WEATHER_STATES[key].night, rain: 0, snow: 0, wind: WEATHER_STATES[key].wind });
+      let key = nightMode ? "night" : "day";
+      if (modeId === "random" && !game.demoView) {
+        const all = Object.keys(WEATHER_STATES);
+        key = all[Math.floor(Math.random() * all.length)];
+      }
+      game.weather = Object.assign({ key, last: t, nextAt: t + 25000 }, { night: WEATHER_STATES[key].night, rain: WEATHER_STATES[key].rain, snow: WEATHER_STATES[key].snow, wind: WEATHER_STATES[key].wind });
     }
     const w = game.weather;
     const dt = Math.max(0, Math.min(100, t - w.last));
     w.last = t;
     if (t >= w.nextAt) {
-      const keys = Object.keys(WEATHER_STATES).filter(k => k !== w.key && (!nightMode || k.startsWith("night")));
+      const keys = Object.keys(WEATHER_STATES).filter(k => k !== w.key && (nightMode ? k.startsWith("night") : dayMode ? !k.startsWith("night") : true));
       w.key = keys[Math.floor(Math.random() * keys.length)];
       w.nextAt = t + 30000 + Math.random() * 15000;
       if (!game.demoView && state.activeSession && !game.over) {
@@ -3763,7 +3962,7 @@
     if (n < 0.02) {
       return;
     }
-    ctx.fillStyle = `rgba(8,12,44,${0.42 * n})`;
+    ctx.fillStyle = `rgba(8,12,44,${0.5 * n})`;
     ctx.fillRect(0, 0, width, height);
   }
 
@@ -3990,6 +4189,7 @@
       ctx.fill();
     }
 
+    nightLights.length = 0;
     const firstRow = Math.floor(view.camZ) + FAR_ROWS;
     const lastRow = Math.ceil(view.camZ) - 4;
     const playerRow = Math.round(game.vis.z);
@@ -4006,6 +4206,7 @@
     }
 
     drawNightTint(ctx, width, height);
+    drawNightLights(ctx);
     drawPrecip(ctx, timestamp, width, height);
     drawWindLeaves(ctx, timestamp, width, height);
 
