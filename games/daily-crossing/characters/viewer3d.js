@@ -61,14 +61,14 @@
     }
   }
 
-  function drawModel(ctx, w, h, info, angle) {
+  function drawModel(ctx, w, h, info, angle, fill = 0.78) {
     const sinA = Math.sin(angle);
     const cosA = Math.cos(angle);
     const sinP = Math.sin(PITCH);
     const cosP = Math.cos(PITCH);
     const extentV = info.height * cosP + info.radius * 2 * sinP;
     const size = Math.max(extentV, info.radius * 2);
-    const scale = Math.min(w, h) * 0.78 / size;
+    const scale = Math.min(w, h) * fill / size;
     const cx = w / 2;
     const cy = h / 2 + (info.height * 0.5 * cosP) * scale - info.radius * sinP * scale * 0.0;
 
@@ -119,7 +119,7 @@
     });
   }
 
-  function drawCanvas(canvas, t, index) {
+  function drawCanvas(canvas, t, index, fixedAngle) {
     const character = (window.DailyCrossingCharacters.list || []).find(c => c.id === canvas.dataset.model3d);
     if (!character) {
       return;
@@ -145,8 +145,9 @@
       ctx.fillText(character.emoji, cw / 2, ch / 2);
       return;
     }
-    const angle = reduced ? 0.6 : (t / SPIN_MS) * TAU + index * 0.9;
-    drawModel(ctx, cw, ch, prepare(character), angle);
+    const isStatic = typeof fixedAngle === "number";
+    const angle = isStatic ? fixedAngle : reduced ? 0.6 : (t / SPIN_MS) * TAU + index * 0.9;
+    drawModel(ctx, cw, ch, prepare(character), angle, isStatic ? 0.92 : 0.78);
   }
 
   function frame(t) {
@@ -154,10 +155,16 @@
       return;
     }
     raf = window.requestAnimationFrame(frame);
-    document.querySelectorAll("canvas[data-model3d]").forEach((canvas, i) => drawCanvas(canvas, t, i));
+    document.querySelectorAll("canvas[data-model3d]:not([data-static])").forEach((canvas, i) => drawCanvas(canvas, t, i));
   }
 
   window.DailyCrossingViewer = {
+    // 畫一張固定正面的角色圖（大廳按鈕的角色圖示用，設計與角色頁 3D 展示的正面相同）。
+    drawStatic(canvas, characterId) {
+      canvas.dataset.model3d = characterId;
+      canvas.dataset.static = "1";
+      drawCanvas(canvas, 0, 0, 0);
+    },
     start() {
       if (running) {
         return;

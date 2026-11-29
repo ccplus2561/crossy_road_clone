@@ -1091,3 +1091,9 @@ body.is-playing #game-canvas:focus, body.is-playing button:focus { outline: none
 .character-pig .character-art { background: #ffe6ec; }
 .character-duck .character-art { background: #fff7cf; }
 .character-dino .character-art { background: #e9f4d9; }
+
+/* 天氣選單：3 x 2 格 */
+.dock-pop[data-kind="weather"] .dock-grid { grid-template-columns: repeat(3, 1fr); }
+/* 大廳角色按鈕：顯示角色 3D 模型的正面 */
+#dock-character-canvas { display: block; width: 100%; height: 100%; }
+#dock-character-icon { overflow: hidden; }

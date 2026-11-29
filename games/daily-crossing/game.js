@@ -677,7 +677,14 @@
     };
     label("theme", THEME_ICONS[state.selectedTheme] || "🎲", THEMES[state.selectedTheme].name);
     const character = getCharacter(state.selectedCharacter);
-    label("character", character.emoji, character.name);
+    const nameEl = $("dock-character-name");
+    if (nameEl) {
+      nameEl.textContent = character.name;
+    }
+    const dockCanvas = $("dock-character-canvas");
+    if (dockCanvas && window.DailyCrossingViewer) {
+      window.DailyCrossingViewer.drawStatic(dockCanvas, character.id);
+    }
     label("weather", MODES[state.selectedMode].icon, MODES[state.selectedMode].name);
 
     const pop = $("dock-pop");
