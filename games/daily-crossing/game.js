@@ -1366,6 +1366,8 @@
       return;
     }
     game.player.x = nextX;
+    // 左右移動時角色轉向側面，往前跳時轉回面向前方。
+    game.player.facing = dx > 0 ? 1 : dx < 0 ? -1 : 0;
     if (forward) {
       game.player.z += 1;
       game.player.ridingPlatform = null;
@@ -3786,16 +3788,30 @@
 
   // 角色模型：依「由遠到近」排序（鏡頭在後方上方），並縮放到適合一格的大小。
   const playerModelCache = new Map();
-  function getPlayerModel(character) {
-    if (playerModelCache.has(character.id)) {
-      return playerModelCache.get(character.id);
+  // facing：0 面向前方（看到背影）、1 面向右（看到右側面）、-1 面向左。
+  // 方塊模型以 +z 為正面；轉向 = 以 y 軸旋轉 90 度（x、z 對調並取負號），方塊仍然是方塊。
+  function turnBox(b, facing) {
+    if (!facing) {
+      return b;
+    }
+    const [x0, y0, z0, x1, y1, z1, color] = b;
+    if (facing > 0) {
+      return [Math.min(z0, z1), y0, Math.min(-x0, -x1), Math.max(z0, z1), y1, Math.max(-x0, -x1), color];
+    }
+    return [Math.min(-z0, -z1), y0, Math.min(x0, x1), Math.max(-z0, -z1), y1, Math.max(x0, x1), color];
+  }
+
+  function getPlayerModel(character, facing = 0) {
+    const key = `${character.id}|${facing}`;
+    if (playerModelCache.has(key)) {
+      return playerModelCache.get(key);
     }
     const height = Math.max(0.5, ...character.model.map(b => b[4]));
     const scale = Math.min(1.15, 1.1 / height);
     const depth = b => -0.79 * (b[1] + b[4]) / 2 + 0.62 * (b[2] + b[5]) / 2;
-    const boxes = character.model.slice().sort((a, b) => (depth(b) - depth(a)) || (Math.abs(b[0] + b[3]) - Math.abs(a[0] + a[3])));
+    const boxes = character.model.map(b => turnBox(b, facing)).sort((a, b) => (depth(b) - depth(a)) || (Math.abs(b[0] + b[3]) - Math.abs(a[0] + a[3])));
     const result = { boxes, scale };
-    playerModelCache.set(character.id, result);
+    playerModelCache.set(key, result);
     return result;
   }
 
@@ -3817,7 +3833,7 @@
     if (!character.builtin) {
       // 有立體模型的角色：用方塊畫出來。角色面向前方（遠離鏡頭），所以畫面中只會看到背影。
       if (character.model && character.model.length && typeof character.draw !== "function") {
-        const m = getPlayerModel(character);
+        const m = getPlayerModel(character, game.player.facing || 0);
         m.boxes.forEach(b => {
           drawBox(ctx, vx + b[0] * m.scale, vx + b[3] * m.scale, base + b[1] * m.scale, base + b[4] * m.scale, vz + b[2] * m.scale, vz + b[5] * m.scale, b[6]);
         });
@@ -4582,6 +4598,7 @@
   function demoHop(ts, dx, forward) {
     const p = demoGame.player;
     p.x = Math.max(-DEMO_LIMIT, Math.min(DEMO_LIMIT, p.x + dx));
+    p.facing = dx > 0 ? 1 : dx < 0 ? -1 : 0;
     if (forward) {
       p.z += 1;
       p.ridingPlatform = null;
