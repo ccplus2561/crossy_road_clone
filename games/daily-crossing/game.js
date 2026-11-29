@@ -54,6 +54,8 @@
     halloween: [["coffin", 2.2], ["pumpkin", 1.8], ["coffin", 2.5]],
     xmas: [["sleigh", 2.4], ["ice", 1.8], ["sleigh", 2.8]]
   };
+  // 固定踏腳石每排的數量上限（石頭、荷葉、浮冰等）。
+  const STILL_PER_ROW = 2;
   // 固定不動的踏腳石：水面、岩漿上不會漂移的荷葉與石頭（整排固定，格與格之間留有小縫隙）。
   const STILL_PLATFORMS = {
     classic: [["lily", 1.6], ["rock", 1.5]],
@@ -1252,13 +1254,17 @@
       const direction = randomForRow(z + 39) > 0.5 ? 1 : -1;
       // 偶爾整排改成固定的荷葉／石頭踏腳石；這種排不放船、木筏、南瓜等會移動的物件。
       const stillRow = k => k > 0 && randomForRow(k + 301) < 0.22;
-      if (stillRow(z) && !stillRow(z - 1)) {
+      // 固定踏腳石每排最多 2 個，所以只放在「上一排不是水面」的地方（玩家可以先在陸地上對準位置再跳）。
+      const prevRow = z > 1 ? createGameRow(z - 1) : null;
+      const prevIsWater = prevRow && (prevRow.type === "river" || prevRow.type === "water");
+      if (stillRow(z) && !stillRow(z - 1) && !prevIsWater) {
         const pool = STILL_PLATFORMS[theme] || STILL_PLATFORMS.classic;
-        for (let i = 0; i < 7; i += 1) {
+        for (let i = 0; i < STILL_PER_ROW; i += 1) {
           const sp = pool[Math.floor(randomForRow(z + i + 311) * pool.length)];
           row.platforms.push({
             id: `${z}-s${i}`,
-            x: (i - 3) * 3.1 + (randomForRow(z + i + 321) - 0.5) * 0.9,
+            // 兩個踏腳石分別落在左半與右半，彼此至少隔開 2 格。
+            x: (i === 0 ? -1 : 1) * (1.0 + randomForRow(z + i + 321) * 2.9),
             width: 1.0 + randomForRow(z + i + 327) * 0.12,
             direction: 1,
             speed: 0,
