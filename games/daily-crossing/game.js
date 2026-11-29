@@ -98,6 +98,19 @@
     }
   };
   let fxT = 0; // 場景動畫用的時間（毫秒），每次繪製時更新。
+  let fxWind = 0.3; // 目前風力（0.3 微風 ～ 1 大風），由天氣系統更新。
+
+  // 風的搖晃：回傳「高度 h 處」往下風處偏移的量。越高晃得越多，
+  // 相位會隨高度與位置錯開，看起來像風從樹梢一層層吹過去。
+  function windSway(phaseX, h) {
+    if (h <= 0) {
+      return 0;
+    }
+    const w = fxWind;
+    const gust = 0.75 + 0.25 * Math.sin(fxT * 0.0007 + phaseX * 0.3);
+    const wave = Math.sin(fxT * 0.0024 + phaseX * 0.9 - h * 1.1) + 0.4 * Math.sin(fxT * 0.0061 + phaseX * 1.7 - h * 2);
+    return (0.5 * w * gust + 0.35 * w * wave) * 0.16 * Math.pow(h, 1.15);
+  }
   const isPolar = theme => theme === "polar";
   // 遊戲結束後，先停留這麼久（毫秒）讓玩家看清楚結果，再跳出結算視窗。
   const GAME_OVER_DELAY = 750;
@@ -1066,6 +1079,8 @@
     game.hitCar = null;
     game.themeSeed = Math.floor(Math.random() * 100000);
     game.weather = null;
+    game.px = null;
+    game.windX = 0;
     game.lastFrame = 0;
     game.lastMove = 0;
     for (let z = -5; z <= FAR_ROWS + 2; z += 1) {
@@ -1901,8 +1916,12 @@
     const z = row.z + (item.zo || 0);
     const k = item.s;
     const r = item.r;
-    const bx = (dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
-      drawBox(ctx, x + dx0 * k, x + dx1 * k, top + dy0 * k, top + dy1 * k, z + dz0 * k, z + dz1 * k, color, o);
+    // swayOn 為 true 的樹木、花草會隨風搖晃（以方塊底部高度決定晃動量，樹幹底部不動、樹冠晃最多）。
+    let swayOn = false;
+    const bx = (dx0, dx1, dy0, dy1, dz0, dz1, color, o) => {
+      const sw = swayOn ? windSway(x + z * 0.7, dy0 + (dy1 - dy0) * 0.35) : 0;
+      drawBox(ctx, x + (dx0 + sw) * k, x + (dx1 + sw) * k, top + dy0 * k, top + dy1 * k, z + dz0 * k, z + dz1 * k, color, o);
+    };
     // bs：以 ox 為中心、sc 倍縮放的方塊（用來畫成群的小物件）。
     const bs = (ox, sc, dx0, dx1, dy0, dy1, dz0, dz1, color, o) =>
       bx(ox + dx0 * sc, ox + dx1 * sc, dy0 * sc, dy1 * sc, dz0 * sc, dz1 * sc, color, o);
@@ -1924,7 +1943,7 @@
     if (row.theme === "jungle") {
       const VINE = "#3f9a45";
       const list = [
-        () => { // 巨木與垂下的藤蔓
+        () => { swayOn = true; // 巨木與垂下的藤蔓
           bx(-0.6, -0.25, 0, 0.6, -0.3, 0.3, "#5e3f27");
           bx(0.25, 0.6, 0, 0.6, -0.3, 0.3, "#5e3f27");
           bx(-0.3, 0.3, 0, 2.4, -0.3, 0.3, "#6b4a2e", { top: "#85603c", side: "#4a3220" });
@@ -1936,7 +1955,7 @@
           bx(-0.84, -0.7, 1.2, 1.3, -1.04, -0.96, "#5cc06a");
           bx(-0.04, 0.1, 0.8, 0.9, -1.04, -0.96, "#5cc06a");
         },
-        () => { // 樹上的猴子
+        () => { swayOn = true; // 樹上的猴子
           bx(-0.12, 0.12, 0, 1.0, -0.12, 0.12, "#7a5233");
           bx(-0.6, 0.6, 1.0, 1.45, -0.6, 0.6, "#3f9d4d", { top: "#58b768", side: "#2c7a38" });
           bx(-0.36, 0.36, 1.45, 1.8, -0.36, 0.36, "#4aad5a", { top: "#68c678" });
@@ -1946,21 +1965,21 @@
           bx(0.12, 0.22, 2.13 + b, 2.23 + b, -0.11, -0.1, "#e8c9a0");
           bx(0.3, 0.38, 1.85 + b, 2.25 + b, -0.03, 0.03, "#6e4527");
         },
-        () => { // 長滿藤蔓的樹
+        () => { swayOn = true; // 長滿藤蔓的樹
           bx(-0.1, 0.1, 0, 1.6, -0.1, 0.1, "#7a5233");
           bx(-0.7, 0.7, 1.6, 2.0, -0.7, 0.7, "#348f48", { top: "#4ba85f", side: "#25703a" });
           for (const dx of [-0.6, -0.3, 0, 0.3, 0.6]) {
             bx(dx - 0.03, dx + 0.03, 0.1 + Math.abs(dx) * 0.3, 1.6, -0.74, -0.68, "#3f9a45");
           }
         },
-        () => { // 大葉植物
+        () => { swayOn = true; // 大葉植物
           bx(-0.04, 0.04, 0, 0.9, -0.04, 0.04, "#4f8f3a");
           bx(-0.7, 0.7, 0.9, 0.96, -0.1, 0.1, "#4fb35c", { top: "#6ccb78" });
           bx(-0.1, 0.1, 0.9, 0.96, -0.7, 0.7, "#4fb35c", { top: "#6ccb78" });
           bx(0.45, 0.8, 0.7, 0.9, -0.1, 0.1, "#3f9d4d");
           bx(-0.8, -0.45, 0.7, 0.9, -0.1, 0.1, "#3f9d4d");
         },
-        () => { // 蕨叢與花
+        () => { swayOn = true; // 蕨叢與花
           bx(-0.4, 0.4, 0, 0.3, -0.3, 0.3, "#3f9a45", { top: "#58b765" });
           bx(-0.25, 0.25, 0.3, 0.5, -0.2, 0.2, "#58b765");
           bx(0.1, 0.2, 0.5, 0.6, -0.05, 0.05, "#ff6f91");
@@ -2017,7 +2036,7 @@
           bx(-0.2, 0.2, 0.1, 0.45, -0.385, -0.38, "#ff6a2a");
           bx(0.0, 0.08, 0.3, 0.7, -0.245, -0.24, "#ff7a30");
         },
-        () => { // 燒焦的枯樹
+        () => { swayOn = true; // 燒焦的枯樹
           bx(-0.1, 0.1, 0, 1.3, -0.1, 0.1, "#2b2426");
           bx(-0.55, -0.1, 0.9, 0.98, -0.05, 0.05, "#2b2426");
           bx(0.1, 0.6, 1.05, 1.13, -0.05, 0.05, "#2b2426");
@@ -2036,7 +2055,7 @@
       const FERN = "#3f9a45";
       const sway = Math.sin(fxT * 0.002 + r * 9) * 0.06;
       const list = [
-        () => { // 巨大的樹蕨
+        () => { swayOn = true; // 巨大的樹蕨
           bx(-0.12, 0.12, 0, 1.5, -0.12, 0.12, "#6b4a2e", { top: "#85603c", side: "#4a3220" });
           bx(-0.9, 0.9, 1.5, 1.58, -0.12, 0.12, FERN, { top: "#5cc062" });
           bx(-0.12, 0.12, 1.5, 1.58, -0.9, 0.9, FERN, { top: "#5cc062" });
@@ -2045,7 +2064,7 @@
           bx(-0.1, 0.1, 1.28, 1.5, -1.2 - sway, -0.8 - sway, "#34853d");
           bx(-0.1, 0.1, 1.5, 1.7, -0.1, 0.1, "#5cc062");
         },
-        () => { // 蘇鐵（像棕櫚的古老植物）
+        () => { swayOn = true; // 蘇鐵（像棕櫚的古老植物）
           bx(-0.2, 0.2, 0, 0.8, -0.2, 0.2, "#7a5a3a", { top: "#946f48", side: "#573f28" });
           bx(-0.21, 0.21, 0.2, 0.26, -0.21, 0.21, "#5e4429");
           bx(-0.21, 0.21, 0.45, 0.51, -0.21, 0.21, "#5e4429");
@@ -2053,7 +2072,7 @@
           bx(-0.1, 0.1, 0.8, 0.9, -0.75, 0.75, "#3f9a45", { top: "#5cc062" });
           bx(-0.5, 0.5, 0.9, 1.05, -0.5, 0.5, "#4aa650", { top: "#68c872" });
         },
-        () => { // 蕨叢
+        () => { swayOn = true; // 蕨叢
           bx(-0.5, 0.5, 0, 0.25, -0.35, 0.35, "#3f9a45", { top: "#5cc062", side: "#2c7a38" });
           for (let i = 0; i < 5; i += 1) {
             const fx = -0.4 + i * 0.2;
@@ -2115,7 +2134,7 @@
         bs(ox, sc, -0.1, 0.1, 0.06, 0.1, -0.205, -0.2, "#ffd34a");
       };
       const list = [
-        () => { // 枯樹與蝙蝠
+        () => { swayOn = true; // 枯樹與蝙蝠
           bx(-0.12, 0.12, 0, 1.4, -0.12, 0.12, "#3a2e2c");
           bx(-0.65, -0.1, 1.0, 1.08, -0.05, 0.05, "#3a2e2c");
           bx(0.1, 0.7, 1.2, 1.28, -0.05, 0.05, "#3a2e2c");
@@ -2175,7 +2194,7 @@
         bx(lx, lx + 0.07, ly, ly + 0.07, lz, lz + 0.01, on ? lightColors[j % 4] : shade(lightColors[j % 4], 0.5));
       };
       const list = [
-        () => { // 聖誕樹
+        () => { swayOn = true; // 聖誕樹
           bx(-0.1, 0.1, 0, 0.3, -0.1, 0.1, "#6b4a2e");
           bx(-0.6, 0.6, 0.3, 0.7, -0.6, 0.6, "#2f7d4a", { top: "#3f9a5f", side: "#215a35" });
           bx(-0.45, 0.45, 0.7, 1.1, -0.45, 0.45, "#378c52", { top: "#4aa76a", side: "#256d3f" });
@@ -2221,7 +2240,7 @@
           bx(-0.05, 0.3, 1.6, 1.7, -0.05, 0.05, "#d9372f");
           bx(0.2, 0.3, 1.4, 1.7, -0.05, 0.05, "#ffffff");
         },
-        () => { // 積雪的松樹
+        () => { swayOn = true; // 積雪的松樹
           bx(-0.08, 0.08, 0, 0.4, -0.08, 0.08, "#6b4a2e");
           bx(-0.5, 0.5, 0.3, 0.7, -0.5, 0.5, "#2f7d4a", { top: "#ffffff", side: "#215a35" });
           bx(-0.36, 0.36, 0.7, 1.1, -0.36, 0.36, "#378c52", { top: "#ffffff", side: "#256d3f" });
@@ -2241,36 +2260,36 @@
       ];
       list[Math.min(list.length - 1, Math.floor(r * list.length))]();
     } else if (row.type === "grass") {
-      if (r < 0.2) { // 橡樹
+      if (r < 0.2) { swayOn = true; // 橡樹
         bx(-0.12, 0.12, 0, 0.55, -0.12, 0.12, "#8a5d3b");
         bx(-0.4, 0.4, 0.42, 0.9, -0.4, 0.4, "#4f9d52");
         bx(-0.27, 0.27, 0.9, 1.3, -0.27, 0.27, "#5fb061");
-      } else if (r < 0.36) { // 松樹
+      } else if (r < 0.36) { swayOn = true; // 松樹
         bx(-0.1, 0.1, 0, 0.4, -0.1, 0.1, "#7a5232");
         bx(-0.44, 0.44, 0.3, 0.7, -0.44, 0.44, "#2f7d4a");
         bx(-0.32, 0.32, 0.7, 1.1, -0.32, 0.32, "#378c52");
         bx(-0.2, 0.2, 1.1, 1.5, -0.2, 0.2, "#409a5a");
         bx(-0.08, 0.08, 1.5, 1.7, -0.08, 0.08, "#4aa863");
-      } else if (r < 0.5) { // 高大樹
+      } else if (r < 0.5) { swayOn = true; // 高大樹
         bx(-0.12, 0.12, 0, 1.0, -0.12, 0.12, "#8a5d3b");
         bx(-0.5, 0.5, 0.95, 1.45, -0.5, 0.5, "#6bb85a");
         bx(-0.3, 0.3, 1.45, 1.8, -0.3, 0.3, "#7ac764");
-      } else if (r < 0.62) { // 秋天的樹
+      } else if (r < 0.62) { swayOn = true; // 秋天的樹
         bx(-0.12, 0.12, 0, 0.5, -0.12, 0.12, "#7e5636");
         bx(-0.42, 0.42, 0.4, 0.88, -0.42, 0.42, "#e8913a");
         bx(-0.28, 0.28, 0.88, 1.25, -0.28, 0.28, "#f2b84b");
-      } else if (r < 0.72) { // 櫻花樹
+      } else if (r < 0.72) { swayOn = true; // 櫻花樹
         bx(-0.1, 0.1, 0, 0.5, -0.1, 0.1, "#8b5a46");
         bx(-0.46, 0.46, 0.45, 0.85, -0.46, 0.46, "#f4a6bf");
         bx(-0.3, 0.3, 0.85, 1.2, -0.3, 0.3, "#f8c4d6");
-      } else if (r < 0.84) { // 灌木與小花
+      } else if (r < 0.84) { swayOn = true; // 灌木與小花
         bx(-0.36, 0.36, 0, 0.3, -0.3, 0.3, "#4f9d52");
         bx(-0.22, 0.22, 0.3, 0.46, -0.2, 0.2, "#63b266");
         bx(0.1, 0.2, 0.46, 0.54, -0.05, 0.05, "#ff8fa3");
       } else if (r < 0.93) { // 石頭
         bx(-0.34, 0.34, 0, 0.3, -0.28, 0.28, "#9aa3a6");
         bx(-0.2, 0.18, 0.3, 0.46, -0.14, 0.14, "#b4bcbe");
-      } else { // 花叢
+      } else { swayOn = true; // 花叢
         bx(-0.3, 0.3, 0, 0.14, -0.25, 0.25, "#6fb86b");
         bx(-0.2, -0.1, 0.14, 0.3, -0.1, 0, "#ffd54a");
         bx(0.05, 0.15, 0.14, 0.34, 0.05, 0.15, "#ff7fa0");
@@ -2516,7 +2535,7 @@
           bx(-0.4, 0.4, 0.1, 0.62, 0.2, 0.23, "#bfe3f0");
           bx(-0.3, 0.3, 0, 0.16, -0.1, 0.1, "#9b7044", { top: "#b88a58" });
         },
-        () => { // 行道樹
+        () => { swayOn = true; // 行道樹
           bx(-0.3, 0.3, 0, 0.16, -0.3, 0.3, "#8a949c", { top: "#6b5a3a" });
           bx(-0.06, 0.06, 0.16, 0.8, -0.06, 0.06, "#7a5232");
           bx(-0.38, 0.38, 0.7, 1.15, -0.38, 0.38, "#4f9d52");
@@ -2576,21 +2595,21 @@
         bx(ox - 0.22, ox + 0.22, h, h + 0.06, -0.1, 0.1, "#4caf4a");
       };
       const list = [
-        () => { // 櫻花樹
+        () => { swayOn = true; // 櫻花樹
           bx(-0.12, 0.12, 0, 0.6, -0.12, 0.12, "#6b4a3a");
           bx(-0.55, 0.55, 0.5, 0.95, -0.5, 0.5, "#f4a6bf", { top: "#f8c4d6", side: "#d98aa6" });
           bx(-0.4, 0.4, 0.95, 1.3, -0.38, 0.38, "#f8c4d6", { top: "#ffe0ea", side: "#e8a0b8" });
           bx(-0.22, 0.22, 1.3, 1.5, -0.22, 0.22, "#fbd3e0", { top: "#fff0f5" });
           petals(6, 1.4);
         },
-        () => { // 滿開的大櫻花
+        () => { swayOn = true; // 滿開的大櫻花
           bx(-0.14, 0.14, 0, 0.8, -0.14, 0.14, "#5f4030");
           bx(-0.7, 0.7, 0.7, 1.15, -0.6, 0.6, "#f8b4c8", { top: "#fcd0de", side: "#dc90ab" });
           bx(-0.5, 0.5, 1.15, 1.55, -0.45, 0.45, "#fcd0de", { top: "#ffe6ee", side: "#eca8bf" });
           bx(-0.28, 0.28, 1.55, 1.8, -0.26, 0.26, "#ffe0ea", { top: "#fff5f8" });
           petals(8, 2.0);
         },
-        () => { // 垂櫻
+        () => { swayOn = true; // 垂櫻
           bx(-0.1, 0.1, 0, 0.7, -0.1, 0.1, "#6b4a3a");
           bx(-0.5, 0.5, 0.7, 0.95, -0.4, 0.4, "#f4a6bf", { top: "#f8c4d6" });
           bx(-0.6, -0.48, 0.2, 0.7, -0.3, 0.3, "#f8c4d6");
@@ -2636,8 +2655,8 @@
             bx(n - 0.1, n + 0.1, 1.08, 1.12, -0.095, -0.09, "#2b2b30");
           }
         },
-        () => { bamboo(-0.3, 1.8); bamboo(-0.1, 2.2); bamboo(0.12, 1.6); bamboo(0.32, 2.0); },
-        () => { // 日本松
+        () => { swayOn = true; bamboo(-0.3, 1.8); bamboo(-0.1, 2.2); bamboo(0.12, 1.6); bamboo(0.32, 2.0); },
+        () => { swayOn = true; // 日本松
           bx(-0.1, 0.1, 0, 0.9, -0.1, 0.1, "#6b4a30");
           bx(-0.6, 0.4, 0.55, 0.72, -0.35, 0.35, "#2f6b45", { top: "#3d8a5a", side: "#234f33" });
           bx(-0.3, 0.62, 0.85, 1.0, -0.3, 0.3, "#2f6b45", { top: "#3d8a5a", side: "#234f33" });
@@ -2683,7 +2702,7 @@
           }
           bx(-0.02, 0.02, 1.56, 2.0, -0.02, 0.02, "#d8b04a");
         },
-        () => { // 楓樹
+        () => { swayOn = true; // 楓樹
           bx(-0.12, 0.12, 0, 0.5, -0.12, 0.12, "#6b4a3a");
           bx(-0.45, 0.45, 0.4, 0.85, -0.42, 0.42, "#d9462f", { top: "#e8692f", side: "#a83422" });
           bx(-0.3, 0.3, 0.85, 1.2, -0.28, 0.28, "#e8692f", { top: "#f28a3a", side: "#b8501f" });
@@ -2813,7 +2832,7 @@
           bx(0.3, 0.46, 0, 0.12, 0.1, 0.26, "#f5d6e0", { top: "#ffffff" });
           bx(-0.5, -0.36, 0, 0.1, -0.2, -0.06, "#ffffff", { top: "#ffffff" });
         },
-        () => { // 扶桑花叢
+        () => { swayOn = true; // 扶桑花叢
           bx(-0.36, 0.36, 0, 0.3, -0.3, 0.3, "#3f9b5a");
           bx(-0.22, 0.22, 0.3, 0.46, -0.2, 0.2, "#4caf6a");
           bx(0.1, 0.2, 0.46, 0.54, -0.05, 0.05, "#ff5c8a");
@@ -2882,7 +2901,7 @@
           bx(0.06, 0.1, 1.2, 1.25, -0.74, -0.72, "#2b2018");
           bx(-0.03, 0.03, 0.5, 0.78, 0.45, 0.5, "#a87c45");
         },
-        () => { // 棕櫚樹
+        () => { swayOn = true; // 棕櫚樹
           bx(-0.1, 0.1, 0, 0.6, -0.1, 0.1, "#b98a55");
           bx(-0.06, 0.14, 0.6, 1.1, -0.08, 0.12, "#a97d49");
           bx(-0.6, 0.7, 1.1, 1.2, -0.1, 0.14, "#4caf6a");
@@ -3132,29 +3151,6 @@
         drawBox(ctx, x, x + 0.13, top, top + 0.08, dz, dz + 0.1, "#8d98a0", { top: "#ffffff" });
       }
     }
-  }
-
-  // 極地下雪：目前所在地形是南極／北極時，畫面會緩緩飄雪（切換主題時淡入淡出）。
-  function drawSnowfall(ctx, t, width, height) {
-    const row = game.rows.get(Math.round(game.vis.z));
-    const themeSnow = row && (isPolar(row.theme) || row.theme === "xmas") ? 1 : 0;
-    const target = Math.max(themeSnow, game.weather ? game.weather.snow : 0);
-    game.snowA += (target - game.snowA) * 0.06;
-    if (game.snowA < 0.02) {
-      return;
-    }
-    ctx.fillStyle = "#ffffff";
-    for (let i = 0; i < 70; i += 1) {
-      const sp = 0.4 + randomForRow(i * 3.1) * 0.9;
-      const size = 1.2 + randomForRow(i * 5.3) * 2.2;
-      const x = ((randomForRow(i * 7.7) * width + Math.sin(t * 0.0007 * sp + i) * 18 + t * 0.012 * sp) % (width + 20)) - 10;
-      const y = ((randomForRow(i * 11.9) * height + t * 0.05 * sp) % (height + 20)) - 10;
-      ctx.globalAlpha = (0.4 + 0.4 * randomForRow(i * 13.3)) * game.snowA;
-      ctx.beginPath();
-      ctx.arc(x, y, size, 0, TAU);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
   }
 
   // 場景裝飾（只放在可玩範圍之外）。
@@ -3575,19 +3571,78 @@
   // 天空顏色：跟著角色目前所在的主題慢慢變化（叢林翠綠、火山橘紅、萬聖夜紫、聖誕淡藍）。
   // 天氣：白天、夜晚、下雨、下雪會隨時間自動切換，進入新天氣時會跳出提示。
   const WEATHER_STATES = {
-    day: { night: 0, rain: 0, snow: 0, msg: "☀️ 天亮了，晴朗的白天" },
-    night: { night: 1, rain: 0, snow: 0, msg: "🌙 夜晚來臨，天色變暗了" },
-    rain: { night: 0, rain: 1, snow: 0, msg: "🌧️ 下雨了" },
-    snow: { night: 0, rain: 0, snow: 1, msg: "❄️ 下雪了" },
-    nightRain: { night: 1, rain: 1, snow: 0, msg: "🌧️ 夜裡下起雨來" },
-    nightSnow: { night: 1, rain: 0, snow: 1, msg: "🌨️ 夜裡下起雪來" }
+    day: { night: 0, rain: 0, snow: 0, wind: 0.3, msg: "☀️ 天亮了，晴朗的白天" },
+    night: { night: 1, rain: 0, snow: 0, wind: 0.3, msg: "🌙 夜晚來臨，天色變暗了" },
+    rain: { night: 0, rain: 1, snow: 0, wind: 0.55, msg: "🌧️ 下雨了" },
+    snow: { night: 0, rain: 0, snow: 1, wind: 0.45, msg: "❄️ 下雪了" },
+    wind: { night: 0, rain: 0, snow: 0, wind: 1, msg: "🍃 起風了，樹葉沙沙作響" },
+    nightRain: { night: 1, rain: 1, snow: 0, wind: 0.55, msg: "🌧️ 夜裡下起雨來" },
+    nightSnow: { night: 1, rain: 0, snow: 1, wind: 0.45, msg: "🌨️ 夜裡下起雪來" },
+    nightWind: { night: 1, rain: 0, snow: 0, wind: 1, msg: "🌬️ 夜裡颳起大風" }
   };
 
+  // 依主題改變「下雨／下雪／起風」的內容與提示：火山下岩漿雨、沙漠起沙塵暴、極地暴風雪……
+  const THEME_WEATHER_MSG = {
+    volcano: { rain: "🌋 下起岩漿雨了，快閃開！", snow: "🌋 火山灰像雪一樣飄落", wind: "🔥 熱風夾著火星吹來" },
+    desert: { rain: "🏜️ 沙塵暴來襲", snow: "🏜️ 沙塵暴來襲", wind: "🏜️ 熱風捲起黃沙" },
+    polar: { rain: "🌨️ 暴風雪來了", wind: "🌬️ 寒風呼嘯" },
+    xmas: { rain: "🌨️ 暴風雪來了", snow: "🎄 下起聖誕雪" },
+    jungle: { rain: "🌴 熱帶午後大雷雨", snow: "🌫️ 叢林起霧了" },
+    island: { rain: "🌴 熱帶陣雨來了", snow: "🌴 熱帶陣雨來了", wind: "🌴 海風吹得椰子樹沙沙響" },
+    jurassic: { rain: "🌧️ 史前的傾盆大雨", snow: "🌋 火山灰飄落下來" },
+    halloween: { rain: "🌧️ 詭異的紫色雨落下", snow: "🕸️ 灰燼般的碎屑飄落", wind: "👻 陰風陣陣" },
+    japan: { rain: "🌧️ 下起梅雨", wind: "🌸 風吹起櫻花雨" }
+  };
+
+  // 降水樣式：kind 決定畫法（streak 雨絲、flake 飄落物、dust 橫吹沙塵、mist 薄霧），
+  // sky／cloud 是這種天氣的天空灰度與雲色，tint 是整個畫面的色調。
+  const PRECIP = {
+    rain: { kind: "streak", n: 120, spd: 0.7, len: [10, 22], lw: 1.4, col: "205,225,255", al: 0.55, tint: "60,75,95", tintA: 0.12, flash: "255,255,255", sky: [[128, 140, 152], [190, 199, 205]], cloud: [105, 116, 130] },
+    tropical: { kind: "streak", n: 190, spd: 0.95, len: [12, 26], lw: 1.6, col: "190,235,230", al: 0.6, tint: "30,70,70", tintA: 0.16, flash: "255,255,255", sky: [[96, 128, 128], [160, 196, 190]], cloud: [78, 104, 104] },
+    lava: { kind: "streak", n: 110, spd: 0.62, len: [12, 26], lw: 2.2, col: "255,138,48", head: "255,226,150", glow: true, al: 0.85, tint: "110,28,10", tintA: 0.2, flash: "255,140,60", sky: [[96, 44, 36], [168, 86, 52]], cloud: [70, 36, 32] },
+    spooky: { kind: "streak", n: 120, spd: 0.7, len: [10, 22], lw: 1.4, col: "196,160,255", al: 0.55, tint: "40,20,70", tintA: 0.16, flash: "190,255,170", sky: [[70, 56, 98], [128, 108, 160]], cloud: [58, 46, 84] },
+    snow: { kind: "flake", n: 70, spd: 0.05, size: [1.2, 3.4], col: "255,255,255", al: 1, windMul: 1, sky: [[128, 140, 152], [190, 199, 205]], cloud: [105, 116, 130] },
+    blizzard: { kind: "flake", n: 150, spd: 0.11, size: [1.2, 3.2], col: "255,255,255", al: 1, windMul: 5, tint: "220,232,245", tintA: 0.18, sky: [[170, 182, 196], [214, 222, 230]], cloud: [150, 162, 176] },
+    ash: { kind: "flake", n: 90, spd: 0.035, size: [1, 3], col: "84,76,80", col2: "255,150,60", every: 6, al: 1, windMul: 2, tint: "40,30,30", tintA: 0.1, sky: [[92, 80, 84], [150, 134, 132]], cloud: [72, 64, 66] },
+    sand: { kind: "dust", n: 180, col: "255,240,204", al: 0.8, tint: "205,160,95", tintA: 0.3, sky: [[176, 140, 92], [222, 188, 136]], cloud: [190, 156, 108] },
+    mist: { kind: "mist", n: 16, col: "235,248,236", al: 0.22, tint: "225,240,228", tintA: 0.16, sky: [[150, 170, 160], [205, 220, 212]], cloud: [176, 194, 186] }
+  };
+  // 每個主題「下雨」「下雪」時實際出現的東西。
+  const PRECIP_MAP = {
+    classic: { rain: "rain", snow: "snow" },
+    city: { rain: "rain", snow: "snow" },
+    japan: { rain: "rain", snow: "snow" },
+    polar: { rain: "blizzard", snow: "snow" },
+    xmas: { rain: "blizzard", snow: "snow" },
+    desert: { rain: "sand", snow: "sand" },
+    island: { rain: "tropical", snow: "tropical" },
+    jungle: { rain: "tropical", snow: "mist" },
+    jurassic: { rain: "tropical", snow: "ash" },
+    volcano: { rain: "lava", snow: "ash" },
+    halloween: { rain: "spooky", snow: "ash" }
+  };
+  // 隨風飄的小東西：樹葉、櫻花瓣、火星、枯葉、沙粒。
+  const LEAF_KIND = { classic: "leaf", city: "leaf", island: "leaf", jungle: "leaf", jurassic: "leaf", japan: "petal", volcano: "ember", halloween: "deadleaf", desert: "grain" };
+  const LEAF_STYLE = {
+    leaf: { cols: ["#6bb85a", "#4f9d52", "#e8913a", "#8cc66a"], size: [3.2, 5.5], fall: 0.014 },
+    petal: { cols: ["#f8b4c8", "#fcd0de", "#f4a6bf"], size: [2.6, 4.2], fall: 0.012 },
+    ember: { cols: ["#ff8a3a", "#ffb347", "#ff6a2a"], size: [1.6, 3], fall: 0.03, rise: true },
+    deadleaf: { cols: ["#c26a2a", "#8a5a3a", "#7a5a8a"], size: [3.2, 5.2], fall: 0.014 },
+    grain: { cols: ["#d9b676", "#c9a66a"], size: [14, 30], fall: 0.004, streak: true }
+  };
+
+  function weatherMessage(key, theme) {
+    const kind = /rain/i.test(key) ? "rain" : /snow/i.test(key) ? "snow" : /wind/i.test(key) ? "wind" : "";
+    const custom = kind && THEME_WEATHER_MSG[theme] ? THEME_WEATHER_MSG[theme][kind] : "";
+    return custom || WEATHER_STATES[key].msg;
+  }
+
   function updateWeather(t) {
+    fxT = t;
     const nightMode = state.selectedMode === "night" && !game.demoView;
     if (!game.weather) {
       const key = nightMode ? "night" : "day";
-      game.weather = Object.assign({ key, last: t, nextAt: t + 25000 }, { night: WEATHER_STATES[key].night, rain: 0, snow: 0 });
+      game.weather = Object.assign({ key, last: t, nextAt: t + 25000 }, { night: WEATHER_STATES[key].night, rain: 0, snow: 0, wind: WEATHER_STATES[key].wind });
     }
     const w = game.weather;
     const dt = Math.max(0, Math.min(100, t - w.last));
@@ -3597,13 +3652,55 @@
       w.key = keys[Math.floor(Math.random() * keys.length)];
       w.nextAt = t + 30000 + Math.random() * 15000;
       if (!game.demoView && state.activeSession && !game.over) {
-        showToast(WEATHER_STATES[w.key].msg);
+        const here = game.rows.get(Math.round(game.vis.z));
+        showToast(weatherMessage(w.key, here ? here.theme : "classic"));
       }
     }
     const goal = WEATHER_STATES[w.key];
     const k = Math.min(1, dt * 0.0008);
-    for (const name of ["night", "rain", "snow"]) {
+    for (const name of ["night", "rain", "snow", "wind"]) {
       w[name] += (goal[name] - w[name]) * k;
+    }
+    fxWind = w.wind;
+    // 風的「時鐘」：風越大走得越快，讓飄落物的橫向速度能平順變化。
+    game.windX = (game.windX || 0) + dt * (0.4 + 1.6 * w.wind);
+    updatePrecip(dt);
+  }
+
+  // 依角色目前所在的主題，決定「雨」「雪」「飄落葉」各自要畫哪一種，換主題時先淡出再換成新的。
+  function updatePrecip(dt) {
+    const wx = game.weather;
+    if (!game.px) {
+      game.px = { rain: { type: null, a: 0 }, snow: { type: null, a: 0 }, leaf: { type: null, a: 0 }, gray: [PRECIP.rain.sky[0].slice(), PRECIP.rain.sky[1].slice(), PRECIP.rain.cloud.slice()] };
+    }
+    const px = game.px;
+    const row = game.rows.get(Math.round(game.vis.z));
+    const theme = row ? row.theme : "classic";
+    const map = PRECIP_MAP[theme] || PRECIP_MAP.classic;
+    const baseSnow = theme === "polar" || theme === "xmas" ? 1 : 0;
+    const k = Math.min(1, dt * 0.0025);
+    const step = (ch, type, level) => {
+      if (ch.type !== type) {
+        ch.a += (0 - ch.a) * k * 1.6;
+        if (ch.a < 0.03) {
+          ch.type = type;
+          ch.a = 0;
+        }
+      } else {
+        ch.a += (level - ch.a) * k;
+      }
+    };
+    step(px.rain, map.rain, wx.rain);
+    step(px.snow, map.snow, Math.max(baseSnow, wx.snow));
+    const leafType = LEAF_KIND[theme] || null;
+    step(px.leaf, leafType, leafType ? 1 : 0);
+    // 天空灰度與雲色：跟著目前最明顯的降水類型慢慢變（岩漿雨是暗紅、沙塵暴是黃褐）。
+    const dom = px.rain.a >= px.snow.a ? px.rain : px.snow;
+    const cfg = PRECIP[dom.type] || PRECIP.rain;
+    for (let c = 0; c < 3; c += 1) {
+      px.gray[0][c] += (cfg.sky[0][c] - px.gray[0][c]) * 0.05;
+      px.gray[1][c] += (cfg.sky[1][c] - px.gray[1][c]) * 0.05;
+      px.gray[2][c] += (cfg.cloud[c] - px.gray[2][c]) * 0.05;
     }
   }
 
@@ -3645,7 +3742,8 @@
     }
     // 下雨下雪時天上多一層灰雲。
     if (cover > 0.03) {
-      ctx.fillStyle = `rgba(105,116,130,${0.75 * cover})`;
+      const cg = game.px ? game.px.gray[2] : [105, 116, 130];
+      ctx.fillStyle = `rgba(${cg.map(Math.round).join(",")},${0.75 * cover})`;
       for (const c of [0.05, 0.3, 0.62, 0.9]) {
         const cx = width * c;
         const cy = height * 0.07 + (c * 37 % 1) * 14;
@@ -3668,33 +3766,169 @@
     ctx.fillRect(0, 0, width, height);
   }
 
-  // 雨絲、陰天的灰濾鏡，以及偶爾的閃電。
-  function drawRain(ctx, t, width, height) {
-    const a = game.weather.rain;
-    if (a < 0.02) {
+  // 雨、雪、岩漿雨、火山灰、沙塵暴、霧：依 PRECIP 設定畫出來。
+  function drawPrecip(ctx, t, width, height) {
+    const px = game.px;
+    if (!px) {
       return;
     }
-    ctx.fillStyle = `rgba(60,75,95,${0.12 * a})`;
-    ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = `rgba(205,225,255,${0.55 * a})`;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    const span = width + 80;
-    for (let i = 0; i < 120; i += 1) {
-      const sp = 0.8 + randomForRow(i * 3.7) * 0.6;
-      const len = 10 + randomForRow(i * 5.1) * 12;
-      const y = ((randomForRow(i * 11.1) * height + t * 0.7 * sp) % (height + 30)) - 15;
-      const x = ((((randomForRow(i * 7.3) * span - y * 0.2) % span) + span) % span) - 40;
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - len * 0.2, y + len);
+    for (const name of ["snow", "rain"]) {
+      const ch = px[name];
+      if (ch.type && ch.a > 0.02) {
+        drawPrecipType(ctx, t, width, height, PRECIP[ch.type], ch.a, name === "rain");
+      }
     }
-    ctx.stroke();
-    const ph = ((t / 1000) + (game.themeSeed % 7)) % 11;
-    if (a > 0.8 && ph < 0.18) {
-      const flicker = ph < 0.06 || ph > 0.1 ? 1 : 0.3;
-      ctx.fillStyle = `rgba(255,255,255,${0.32 * flicker * (1 - ph / 0.18)})`;
+  }
+
+  function drawPrecipType(ctx, t, width, height, cfg, a, canFlash) {
+    if (cfg.tint) {
+      ctx.fillStyle = `rgba(${cfg.tint},${cfg.tintA * a})`;
       ctx.fillRect(0, 0, width, height);
     }
+    const lean = 0.08 + 0.3 * fxWind; // 雨絲被風吹斜的程度
+    const wClock = game.windX || 0;
+    const span = width + 80;
+    if (cfg.kind === "streak") {
+      ctx.strokeStyle = `rgba(${cfg.col},${cfg.al * a})`;
+      ctx.lineWidth = cfg.lw;
+      if (cfg.glow) {
+        ctx.globalCompositeOperation = "lighter";
+      }
+      const heads = [];
+      ctx.beginPath();
+      for (let i = 0; i < cfg.n; i += 1) {
+        const sp = 0.8 + randomForRow(i * 3.7) * 0.6;
+        const len = cfg.len[0] + randomForRow(i * 5.1) * (cfg.len[1] - cfg.len[0]);
+        const y = ((randomForRow(i * 11.1) * height + t * cfg.spd * sp) % (height + 30)) - 15;
+        const x = ((((randomForRow(i * 7.3) * span + y * lean) % span) + span) % span) - 40;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + len * lean, y + len);
+        if (cfg.head) {
+          heads.push(x + len * lean, y + len);
+        }
+      }
+      ctx.stroke();
+      if (cfg.head) {
+        ctx.fillStyle = `rgba(${cfg.head},${cfg.al * a})`;
+        ctx.beginPath();
+        for (let i = 0; i < heads.length; i += 2) {
+          ctx.moveTo(heads[i] + 2.4, heads[i + 1]);
+          ctx.arc(heads[i], heads[i + 1], 2.4, 0, TAU);
+        }
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = "source-over";
+      // 偶爾的閃電（岩漿雨是橘紅色的火山閃電）。
+      if (cfg.flash && canFlash) {
+        const ph = ((t / 1000) + (game.themeSeed % 7)) % 11;
+        if (a > 0.8 && ph < 0.18) {
+          const flicker = ph < 0.06 || ph > 0.1 ? 1 : 0.3;
+          ctx.fillStyle = `rgba(${cfg.flash},${0.32 * flicker * (1 - ph / 0.18)})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+      }
+    } else if (cfg.kind === "flake") {
+      const c1 = `rgb(${cfg.col})`;
+      const c2 = cfg.col2 ? `rgb(${cfg.col2})` : c1;
+      const wm = cfg.windMul || 1;
+      for (let i = 0; i < cfg.n; i += 1) {
+        const sp = 0.4 + randomForRow(i * 3.1) * 0.9;
+        const size = cfg.size[0] + randomForRow(i * 5.3) * (cfg.size[1] - cfg.size[0]);
+        const x = ((randomForRow(i * 7.7) * width + Math.sin(t * 0.0007 * sp + i) * 18 + wClock * 0.012 * sp * wm) % (width + 20)) - 10;
+        const y = ((randomForRow(i * 11.9) * height + t * cfg.spd * sp) % (height + 20)) - 10;
+        const ember = cfg.col2 && i % cfg.every === 0;
+        ctx.globalAlpha = (0.4 + 0.4 * randomForRow(i * 13.3)) * cfg.al * a;
+        ctx.fillStyle = ember ? c2 : c1;
+        ctx.beginPath();
+        ctx.arc(x, y, ember ? size * 1.1 : size, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (cfg.kind === "dust") {
+      ctx.strokeStyle = `rgba(${cfg.col},${cfg.al * a})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < cfg.n; i += 1) {
+        const sp = 0.6 + randomForRow(i * 3.3) * 0.9;
+        const len = 16 + randomForRow(i * 5.9) * 34;
+        const x = ((((randomForRow(i * 7.1) * span + wClock * 0.3 * sp) % span) + span) % span) - 40;
+        const y = randomForRow(i * 11.3) * height + Math.sin(t * 0.002 * sp + i * 1.7) * 8;
+        ctx.moveTo(x - len, y - len * 0.1);
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    } else if (cfg.kind === "mist") {
+      ctx.fillStyle = `rgba(${cfg.col},${cfg.al * a})`;
+      ctx.beginPath();
+      for (let i = 0; i < cfg.n; i += 1) {
+        const sp = 0.5 + randomForRow(i * 3.9) * 0.8;
+        const r = 36 + randomForRow(i * 5.5) * 50;
+        const x = (((randomForRow(i * 7.9) * (width + 200) + wClock * 0.01 * sp) % (width + 200)) - 100);
+        const y = height * (0.25 + 0.7 * randomForRow(i * 11.7)) + Math.sin(t * 0.0008 * sp + i) * 10;
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, TAU);
+      }
+      ctx.fill();
+    }
+  }
+
+  // 隨風飄動的樹葉、櫻花瓣、火星、枯葉、沙粒；風越大數量越多，大風時還會多出幾道風線。
+  function drawWindLeaves(ctx, t, width, height) {
+    const px = game.px;
+    if (!px) {
+      return;
+    }
+    const span = width + 80;
+    const wClock = game.windX || 0;
+    if (fxWind > 0.55) {
+      const s = Math.min(1, (fxWind - 0.55) / 0.45);
+      ctx.strokeStyle = `rgba(255,255,255,${0.28 * s})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < 7; i += 1) {
+        const sp = 0.7 + randomForRow(i * 2.7 + 5) * 0.6;
+        const len = 50 + randomForRow(i * 6.1) * 70;
+        const x = (((randomForRow(i * 3.3) * span + wClock * 0.22 * sp) % span) - 60);
+        const y = height * (0.12 + 0.7 * randomForRow(i * 4.4));
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + len * 0.5, y - 6, x + len, y);
+      }
+      ctx.stroke();
+    }
+    const ch = px.leaf;
+    if (!ch.type || ch.a < 0.03) {
+      return;
+    }
+    const st = LEAF_STYLE[ch.type];
+    const count = Math.round(8 + 30 * fxWind);
+    const vis = 0.45 + 0.55 * Math.min(1, Math.max(0, (fxWind - 0.3) / 0.7));
+    for (let i = 0; i < count; i += 1) {
+      const sp = 0.6 + randomForRow(i * 9.3 + 1) * 0.8;
+      const size = st.size[0] + randomForRow(i * 4.3) * (st.size[1] - st.size[0]);
+      const col = st.cols[i % st.cols.length];
+      const x = ((((randomForRow(i * 3.1) * span + wClock * 0.05 * sp) % span) + span) % span) - 40;
+      const cycle = (randomForRow(i * 5.7) * (height + 40) + t * st.fall * sp) % (height + 40);
+      const y = (st.rise ? height + 20 - cycle : cycle - 20) + Math.sin(t * 0.003 * sp + i * 2) * 14;
+      ctx.globalAlpha = ch.a * vis * (0.55 + 0.4 * randomForRow(i * 2.3));
+      if (st.streak) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x - size, y);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        continue;
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * 0.004 * sp + i);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size, size * 0.5, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
   }
 
   function updateSky() {
@@ -3704,7 +3938,7 @@
     const target = SKY_COLORS[key].map(hexRgb);
     // 天氣讓天空變灰（雨雪）或變暗（夜晚）。
     const wx = game.weather;
-    const gray = [[128, 140, 152], [190, 199, 205]];
+    const gray = game.px ? game.px.gray : [[128, 140, 152], [190, 199, 205]];
     const dark = [[11, 16, 48], [40, 52, 104]];
     const gm = Math.max(wx.rain, wx.snow) * 0.6;
     for (let i = 0; i < 2; i += 1) {
@@ -3771,8 +4005,8 @@
     }
 
     drawNightTint(ctx, width, height);
-    drawSnowfall(ctx, timestamp, width, height);
-    drawRain(ctx, timestamp, width, height);
+    drawPrecip(ctx, timestamp, width, height);
+    drawWindLeaves(ctx, timestamp, width, height);
 
     const danger = Math.max(0, Math.min(1, (game.scroll - game.player.z + 0.2) / 0.7));
     if (danger > 0) {
