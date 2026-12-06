@@ -261,6 +261,13 @@
   const isPolar = theme => theme === "polar";
   // 遊戲結束後，先停留這麼久（毫秒）讓玩家看清楚結果，再跳出結算視窗。
   const GAME_OVER_DELAY = 750;
+  // 掉進水裡時，多留一點時間讓水花播完才跳出結算視窗。
+  function overDelay() {
+    return game.endReason === "water" || game.endReason === "drift" ? 1000 : GAME_OVER_DELAY;
+  }
+  function isDrowning() {
+    return game.over && (game.endReason === "water" || game.endReason === "drift");
+  }
   const END_REASONS = {
     car: {
       icon: "🚗",
@@ -930,6 +937,9 @@
     if (deathRow && deathRow.theme === "volcano" && LAVA_END[reason]) {
       info = LAVA_END[reason];
     }
+    game.splash = reason === "water" || reason === "drift"
+      ? { x: game.vis.x, z: game.vis.z, lava: info === LAVA_END[reason], seed: Math.random() * 100 }
+      : null;
     $("result-score").textContent = String(state.sessionScore);
     $("result-best").textContent = String(getBestScore());
     $("result-reason-icon").textContent = info.icon;
@@ -1340,6 +1350,7 @@
     game.endReason = "";
     game.over = false;
     game.overAt = 0;
+    game.splash = null;
     game.hitCar = null;
     game.themeSeed = Math.floor(Math.random() * 100000);
     game.weather = null;
@@ -3886,20 +3897,35 @@
     return result;
   }
 
+  // 掉進水裡：角色往下沉並漸漸消失在水面下。
   function drawPlayer(ctx, t) {
+    if (!isDrowning()) {
+      drawPlayerBody(ctx, t, 0);
+      return;
+    }
+    const k = Math.max(0, Math.min(1, (t - game.overAt) / 450));
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - k * k * 1.05);
+    drawPlayerBody(ctx, t, k * k * 0.6);
+    ctx.restore();
+  }
+
+  function drawPlayerBody(ctx, t, drown) {
     const vx = game.vis.x;
     const vz = game.vis.z;
     const hopProgress = game.player.hopAt ? Math.min(1, (t - game.player.hopAt) / 190) : 1;
     const hop = hopProgress < 1 ? Math.sin(hopProgress * Math.PI) * 0.55 : 0;
-    const sink = game.player.ridingPlatform ? platformDip(game.player.dipRef) : 0;
+    const sink = (game.player.ridingPlatform ? platformDip(game.player.dipRef) : 0) + drown;
     const base = game.vis.y + hop - sink;
     const ground = project(vx, game.vis.y + 0.005 - sink, vz);
     const squash = 1 - hop * 0.45;
 
-    ctx.fillStyle = "rgba(37,67,41,.3)";
-    ctx.beginPath();
-    ctx.ellipse(ground.x, ground.y, 0.32 * ground.s * squash, 0.26 * ground.s * squash, 0, 0, TAU);
-    ctx.fill();
+    if (!drown) {
+      ctx.fillStyle = "rgba(37,67,41,.3)";
+      ctx.beginPath();
+      ctx.ellipse(ground.x, ground.y, 0.32 * ground.s * squash, 0.26 * ground.s * squash, 0, 0, TAU);
+      ctx.fill();
+    }
 
     const character = getCharacter(state.selectedCharacter);
     if (!character.builtin) {
@@ -4426,12 +4452,86 @@
     drawGameOverEffect(ctx, timestamp, width, height);
   }
 
+  // 落水的水花：水柱衝起、水滴四濺落回、水面一圈圈擴散的波紋（岩漿則是橘紅色的火花與漣漪）。
+  function drawSplash(ctx, t) {
+    const sp = game.splash;
+    if (!sp) {
+      return;
+    }
+    const age = (t - game.overAt) / 1000;
+    if (age < 0) {
+      return;
+    }
+    const y0 = ROW_TOP.river;
+    const c1 = sp.lava ? "255,168,58" : "255,255,255";
+    const c2 = sp.lava ? "255,222,140" : "176,220,250";
+    ctx.save();
+
+    // 水面波紋：由內往外擴散的橢圓，一圈接一圈。
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i += 1) {
+      const k = (age - i * 0.13) / 0.85;
+      if (k <= 0 || k >= 1) continue;
+      const r = 0.22 + 1.15 * k;
+      ctx.strokeStyle = `rgba(${c1},${0.8 * (1 - k)})`;
+      ctx.beginPath();
+      for (let j = 0; j <= 28; j += 1) {
+        const a = (j / 28) * TAU;
+        const pt = project(sp.x + Math.cos(a) * r, y0 + 0.01, sp.z + Math.sin(a) * r * 0.75);
+        if (j === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+    }
+
+    // 水柱：剛掉進去時中間衝起一根上窄下寬的水柱，很快落下。
+    if (age < 0.4) {
+      const k = age / 0.4;
+      const h = 0.95 * Math.sin(Math.min(1, k) * Math.PI) * (1 - k * 0.2);
+      const base = project(sp.x, y0, sp.z);
+      const top = project(sp.x, y0 + h, sp.z);
+      const wBase = 0.26 * base.s * (1 + 0.5 * k);
+      const wTop = 0.1 * base.s * (1 + 0.8 * k);
+      const g = ctx.createLinearGradient(0, base.y, 0, top.y);
+      g.addColorStop(0, `rgba(${c2},0.85)`);
+      g.addColorStop(1, `rgba(${c1},0.9)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(base.x - wBase, base.y);
+      ctx.quadraticCurveTo(top.x - wTop * 1.2, (base.y + top.y) / 2, top.x - wTop, top.y);
+      ctx.quadraticCurveTo(top.x, top.y - wTop * 0.9, top.x + wTop, top.y);
+      ctx.quadraticCurveTo(top.x + wTop * 1.2, (base.y + top.y) / 2, base.x + wBase, base.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 水滴：像丟出去的東西一樣向外飛、再落回水面。
+    const G = 9;
+    for (let i = 0; i < 22; i += 1) {
+      const rnd = n => randomForRow(sp.seed + i * 7.31 + n * 3.17);
+      const ang = rnd(1) * TAU;
+      const sh = 0.4 + rnd(2) * 1.2;
+      const vy = 2.2 + rnd(3) * 2.4;
+      const a = age - 0.02;
+      if (a <= 0) continue;
+      const y = y0 + vy * a - 0.5 * G * a * a;
+      if (y < y0 - 0.02) continue;
+      const pt = project(sp.x + Math.cos(ang) * sh * a, y, sp.z + Math.sin(ang) * sh * a * 0.8);
+      const size = (0.035 + rnd(4) * 0.045) * pt.s;
+      ctx.fillStyle = `rgba(${i % 3 === 0 ? c2 : c1},${0.9})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, size, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // 結束瞬間的提示：標出撞到的車、濺起的水花，或畫面追上的紅光，讓玩家看得出怎麼結束的。
   function drawGameOverEffect(ctx, t, width, height) {
     if (!game.over) {
       return;
     }
-    const p = Math.max(0, Math.min(1, (t - game.overAt) / GAME_OVER_DELAY));
+    const p = Math.max(0, Math.min(1, (t - game.overAt) / overDelay()));
     const e = 1 - Math.pow(1 - p, 3);
     const reason = game.endReason;
     const px = game.vis.x;
@@ -4455,7 +4555,7 @@
       ctx.setLineDash([]);
     }
 
-    if (reason === "car" || reason === "water" || reason === "drift") {
+    if (reason === "car") {
       const c = project(px, game.vis.y + 0.45, pz);
       const size = Math.round(c.s * (0.5 + 0.6 * e));
       ctx.globalAlpha = Math.min(1, e * 1.6);
@@ -4463,20 +4563,12 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#000";
-      ctx.fillText(reason === "car" ? "💥" : "💦", c.x, c.y - c.s * 0.25 * e);
+      ctx.fillText("💥", c.x, c.y - c.s * 0.25 * e);
       ctx.globalAlpha = 1;
     }
 
     if (reason === "water" || reason === "drift") {
-      const g = project(px, game.vis.y + 0.02, pz);
-      for (let i = 0; i < 3; i += 1) {
-        const k = Math.max(0, Math.min(1, e * 1.2 - i * 0.18));
-        ctx.strokeStyle = `rgba(255,255,255,${0.75 * (1 - k)})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(g.x, g.y, (0.3 + 0.9 * k) * g.s, (0.22 + 0.6 * k) * g.s * 0.7, 0, 0, TAU);
-        ctx.stroke();
-      }
+      drawSplash(ctx, t);
     }
 
     if (reason === "slow") {
@@ -4583,7 +4675,7 @@
     // 結束後世界凍結，只播放結束效果，時間到才跳出結算視窗。
     if (game.over) {
       drawGameScene(timestamp);
-      if (timestamp - game.overAt >= GAME_OVER_DELAY) {
+      if (timestamp - game.overAt >= overDelay()) {
         showResultDialog();
       } else {
         game.frame = window.requestAnimationFrame(gameLoop);
@@ -4988,6 +5080,8 @@
       demoGame.endReason = result.carHit ? "car" : result.drifted ? "drift" : "water";
       demoGame.over = true;
       demoGame.overAt = ts;
+      const deathRow = demoGame.rows.get(Math.round(demoGame.player.z));
+      demoGame.splash = result.carHit ? null : { x: demoGame.vis.x, z: demoGame.vis.z, lava: Boolean(deathRow && deathRow.theme === "volcano"), seed: Math.random() * 100 };
       return;
     }
     for (const z of demoGame.rows.keys()) {

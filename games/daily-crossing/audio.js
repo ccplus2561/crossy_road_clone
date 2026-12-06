@@ -708,11 +708,27 @@
     hiss(d, { f0: 5200, f1: 3000, dur: 0.22, type: "highpass", vol: 0.3, delay: delay + 0.03, attack: 0.004 });
   }
 
+  // 掉進水裡的「撲通」：先是身體砸進水面的低沉「撲」，緊接著氣泡竄上來的「通」，
+  // 再加上水花四濺的嘶聲、幾顆水滴落回水面，最後冒幾個小氣泡。
   function splash(d, delay = 0) {
-    hiss(d, { f0: 2600, f1: 500, dur: 0.5, type: "bandpass", q: 0.8, vol: 0.95, delay, attack: 0.01 });
-    voice(d, { f0: 520, f1: 190, dur: 0.28, type: "sine", vol: 0.5, delay, attack: 0.005 });
-    [0.3, 0.46, 0.62, 0.74].forEach((t, i) => {
-      voice(d, { f0: 230 + i * 25, f1: 520 + i * 40, dur: 0.09, type: "sine", vol: 0.45, delay: delay + t });
+    // 撞擊水面的一瞬間（啪）
+    hiss(d, { f0: 2400, f1: 300, dur: 0.22, type: "lowpass", q: 0.7, vol: 0.9, delay, attack: 0.003 });
+    // 撲：低沉的下沉聲
+    voice(d, { f0: 260, f1: 62, dur: 0.3, type: "sine", vol: 1, delay, attack: 0.004 });
+    voice(d, { f0: 130, f1: 48, dur: 0.38, type: "sine", vol: 0.7, delay, attack: 0.006 });
+    // 通：水被擠開、氣泡往上竄
+    voice(d, { f0: 150, f1: 440, dur: 0.16, type: "sine", vol: 0.75, delay: delay + 0.1, attack: 0.008 });
+    voice(d, { f0: 230, f1: 620, dur: 0.1, type: "sine", vol: 0.4, delay: delay + 0.15, attack: 0.006 });
+    // 水花四濺
+    hiss(d, { f0: 2800, f1: 900, dur: 0.5, type: "bandpass", q: 0.7, vol: 0.55, delay: delay + 0.03, attack: 0.02 });
+    hiss(d, { f0: 5200, f1: 2500, dur: 0.3, type: "highpass", vol: 0.18, delay: delay + 0.05, attack: 0.01 });
+    // 水滴落回水面
+    [0.32, 0.43, 0.5, 0.63, 0.74].forEach((t, i) => {
+      voice(d, { f0: 1500 - i * 130, f1: 700 - i * 40, dur: 0.05, type: "sine", vol: 0.22, delay: delay + t, attack: 0.002 });
+    });
+    // 咕嚕咕嚕的小氣泡
+    [0.52, 0.66, 0.82].forEach((t, i) => {
+      voice(d, { f0: 280 + i * 60, f1: 620 + i * 90, dur: 0.09, type: "sine", vol: 0.32, delay: delay + t, attack: 0.005 });
     });
   }
 
