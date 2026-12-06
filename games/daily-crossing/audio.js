@@ -320,22 +320,19 @@
     }
   }
 
-  // ===== 背景音樂（即時合成的輕鬆循環，會依主題換風格） =====
+  // ===== 背景音樂（即時合成的輕鬆循環，依「天氣」換風格；不再依主題） =====
+  // calm：旋律出現機率倍率（越小越稀疏）；bed：持續的環境底噪（雨聲／風聲）；drip：雨滴般的高音點綴。
   const MOODS = {
-    bright: { bpm: 118, root: 60, scale: [0, 2, 4, 7, 9], prog: [0, -3, 5, 7], lead: "triangle", kick: true, hat: true },
-    snow: { bpm: 96, root: 64, scale: [0, 2, 4, 7, 9], prog: [0, -3, 5, 7], lead: "sine", sparkle: true },
-    desert: { bpm: 104, root: 57, scale: [0, 1, 4, 7, 8], prog: [0, 0, 1, 0], lead: "triangle", kick: true },
-    japan: { bpm: 92, root: 62, scale: [0, 2, 3, 7, 8], prog: [0, 0, -2, -5], lead: "triangle" },
-    volcano: { bpm: 100, root: 52, scale: [0, 3, 5, 7, 10], prog: [0, 0, -2, -4], lead: "triangle", kick: true },
-    jurassic: { bpm: 108, root: 55, scale: [0, 2, 5, 7, 9], prog: [0, -2, -5, -2], lead: "triangle", kick: true },
-    halloween: { bpm: 90, root: 57, scale: [0, 3, 7, 8, 11], prog: [0, -4, -2, -1], lead: "sine" }
+    day: { bpm: 118, root: 60, scale: [0, 2, 4, 7, 9], prog: [0, -3, 5, 7], lead: "triangle", kick: true, hat: true },
+    night: { bpm: 76, root: 57, scale: [0, 3, 5, 7, 10], prog: [0, -4, -2, -5], lead: "sine", sparkle: true, calm: 0.6 },
+    rain: { bpm: 84, root: 62, scale: [0, 2, 4, 7, 9], prog: [0, -3, -5, -2], lead: "sine", bed: "rain", drip: true, calm: 0.7 },
+    snow: { bpm: 96, root: 64, scale: [0, 2, 4, 7, 9], prog: [0, -3, 5, 7], lead: "sine", sparkle: true, calm: 0.85 },
+    wind: { bpm: 100, root: 60, scale: [0, 2, 4, 6, 9], prog: [0, 2, -3, -5], lead: "triangle", bed: "wind", calm: 0.85 },
+    nightRain: { bpm: 70, root: 57, scale: [0, 3, 5, 7, 10], prog: [0, -4, -2, -5], lead: "sine", bed: "rain", drip: true, calm: 0.5 },
+    nightSnow: { bpm: 72, root: 60, scale: [0, 2, 4, 7, 9], prog: [0, -3, -5, -2], lead: "sine", sparkle: true, calm: 0.55 },
+    nightWind: { bpm: 78, root: 55, scale: [0, 3, 5, 7, 10], prog: [0, -2, -4, -5], lead: "triangle", bed: "wind", calm: 0.55 }
   };
-  const THEME_MOOD = {
-    classic: "bright", city: "bright", island: "bright", jungle: "bright",
-    polar: "snow", xmas: "snow", desert: "desert", japan: "japan",
-    volcano: "volcano", jurassic: "jurassic", halloween: "halloween"
-  };
-  const music = { on: false, timer: 0, gain: null, mood: MOODS.bright, step: 0, next: 0, idx: 2 };
+  const music = { on: false, timer: 0, gain: null, mood: MOODS.day, key: "day", step: 0, next: 0, idx: 2 };
   const midi = note => 440 * Math.pow(2, (note - 69) / 12);
 
   function scheduleStep(context, t, step) {
@@ -354,7 +351,18 @@
     if (m.hat && pos % 2 === 1) {
       hiss(dest, { f0: 7500, dur: 0.03, type: "highpass", vol: 0.035, delay: t - context.currentTime, attack: 0.004 });
     }
-    const chance = pos === 0 ? 1 : pos % 2 === 0 ? 0.72 : 0.32;
+    const calm = m.calm || 1;
+    const delay = t - context.currentTime;
+    if (m.bed === "wind" && pos === 0) {
+      hiss(dest, { f0: 350, f1: 1100, dur: stepDur * 7, type: "bandpass", q: 0.8, vol: 0.05, delay, attack: stepDur * 3 });
+    }
+    if (m.bed === "rain" && pos % 2 === 0) {
+      hiss(dest, { f0: 5200, dur: stepDur * 2.4, type: "highpass", vol: 0.03, delay, attack: 0.03 });
+    }
+    if (m.drip && pos % 2 === 1 && Math.random() < 0.45) {
+      voice(dest, { f0: 1700 + Math.random() * 900, f1: 1300, dur: 0.09, type: "sine", vol: 0.035, delay, attack: 0.004 });
+    }
+    const chance = (pos === 0 ? 1 : pos % 2 === 0 ? 0.72 : 0.32) * (pos === 0 ? Math.max(calm, 0.8) : calm);
     if (Math.random() < chance) {
       const len = m.scale.length;
       music.idx = Math.max(0, Math.min(len * 2 - 1, music.idx + Math.floor(Math.random() * 5) - 2));
@@ -379,13 +387,31 @@
     }
   }
 
-  function musicTheme(themeId) {
-    music.mood = MOODS[THEME_MOOD[themeId]] || MOODS.bright;
+  // 依天氣切換音樂風格；切換時音量先壓低再慢慢拉回，聽起來像漸變而不是突然換歌。
+  function musicTheme(weatherKey) {
+    const key = MOODS[weatherKey] ? weatherKey : "day";
+    if (music.key === key) {
+      return;
+    }
+    music.key = key;
+    music.mood = MOODS[key];
+    if (music.on && music.gain && audioContext) {
+      try {
+        const g = music.gain.gain;
+        const now = audioContext.currentTime;
+        g.cancelScheduledValues(now);
+        g.setValueAtTime(Math.max(g.value, 0.0001), now);
+        g.linearRampToValueAtTime(0.2, now + 0.25);
+        g.linearRampToValueAtTime(0.55, now + 1.6);
+      } catch {
+        // 忽略漸變失敗。
+      }
+    }
   }
 
-  function musicStart(themeId) {
+  function musicStart(weatherKey) {
     if (music.on) {
-      musicTheme(themeId);
+      musicTheme(weatherKey);
       return;
     }
     try {
@@ -393,7 +419,7 @@
       if (!context) {
         return;
       }
-      musicTheme(themeId);
+      musicTheme(weatherKey);
       music.gain = context.createGain();
       music.gain.gain.setValueAtTime(0.0001, context.currentTime);
       music.gain.gain.linearRampToValueAtTime(0.55, context.currentTime + 0.9);

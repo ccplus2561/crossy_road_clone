@@ -2140,9 +2140,43 @@
     drawBox(ctx, x1 - (narrow ? 0.26 : 0.36), x1 - (narrow ? 0.2 : 0.3), top + 0.37, top + 0.42, z - 0.125, z - 0.12, "#3a3033");
   }
 
+  // 踏上荷葉、木頭等漂浮物時會「下沉一點再浮回來」：各種踏腳處下沉的深度（石頭類不會沉）。
+  const DIP_DEPTH = {
+    lily: 0.12, trunk: 0.09, boat: 0.06, canoe: 0.07, yakata: 0.05, banana: 0.08,
+    pumpkin: 0.08, coffin: 0.06, sleigh: 0.05, ice: 0.06,
+    rock: 0, fossil: 0, obsidian: 0
+  };
+  const DIP_MS = 460;
+  const DIP_DOWN_MS = 100;
+
+  // 目前這個踏腳處下沉了多少（0 = 原位）：先快速下沉，再帶一點彈性浮回原位。
+  function platformDip(platform) {
+    if (!platform || !platform.dipAt) {
+      return 0;
+    }
+    const age = performance.now() - platform.dipAt;
+    if (age <= 0 || age >= DIP_MS) {
+      return 0;
+    }
+    const depth = platform.dipDepth || 0;
+    if (age < DIP_DOWN_MS) {
+      return depth * Math.sin((age / DIP_DOWN_MS) * Math.PI / 2);
+    }
+    const u = (age - DIP_DOWN_MS) / (DIP_MS - DIP_DOWN_MS);
+    return depth * Math.pow(1 - u, 2) * Math.cos(u * Math.PI * 1.5);
+  }
+
+  function startPlatformDip(platform) {
+    const depth = DIP_DEPTH[platform.kind];
+    platform.dipDepth = depth === undefined ? 0.08 : depth;
+    // 稍微延後，等角色跳到落地的瞬間才開始下沉。
+    platform.dipAt = platform.dipDepth > 0 ? performance.now() + 110 : 0;
+  }
+
   function drawLog(ctx, platform, row, top) {
-    drawLogBody(ctx, platform, row, top);
-    drawPlatformLight(ctx, platform, row, top);
+    const sunk = top - platformDip(platform);
+    drawLogBody(ctx, platform, row, sunk);
+    drawPlatformLight(ctx, platform, row, sunk);
   }
 
   function drawLogBody(ctx, platform, row, top) {
@@ -3857,8 +3891,9 @@
     const vz = game.vis.z;
     const hopProgress = game.player.hopAt ? Math.min(1, (t - game.player.hopAt) / 190) : 1;
     const hop = hopProgress < 1 ? Math.sin(hopProgress * Math.PI) * 0.55 : 0;
-    const base = game.vis.y + hop;
-    const ground = project(vx, game.vis.y + 0.005, vz);
+    const sink = game.player.ridingPlatform ? platformDip(game.player.dipRef) : 0;
+    const base = game.vis.y + hop - sink;
+    const ground = project(vx, game.vis.y + 0.005 - sink, vz);
     const squash = 1 - hop * 0.45;
 
     ctx.fillStyle = "rgba(37,67,41,.3)";
@@ -4506,10 +4541,12 @@
         // 跳上新的踏腳處（荷葉、木頭、石頭……）時發出落地聲。
         if (game.player.landedOn !== platform.id) {
           game.player.landedOn = platform.id;
+          startPlatformDip(platform);
           if (state.activeSession && !game.demoView && !game.over) {
             sound.land(platformSound(platform, currentRow.theme));
           }
         }
+        game.player.dipRef = platform;
         game.player.x += platform.direction * platform.speed * delta;
         // 左右兩側不會結束遊戲：被帶到邊緣時停在邊界（琥珀色提示會亮起），木頭漂走後才會落水。
         game.player.x = Math.max(-X_LIMIT, Math.min(X_LIMIT, game.player.x));
@@ -4517,6 +4554,7 @@
     } else {
       game.player.ridingPlatform = null;
       game.player.landedOn = null;
+      game.player.dipRef = null;
     }
     return { hitCar, carHit: Boolean(hitCar), waterFall, drifted };
   }
@@ -4563,7 +4601,7 @@
 
     updateEdgeWarning();
     updateAmbient();
-    if (state.activeSession && !state.isPaused) sound.musicTheme(currentThemeId());
+    if (state.activeSession && !state.isPaused) sound.musicTheme(currentWeatherKey());
     drawGameScene(timestamp);
     if (game.running) {
       game.frame = window.requestAnimationFrame(gameLoop);
@@ -4673,6 +4711,11 @@
     return state.settings.sfx && !hub.preferences.mute && (!hub.enabled || hub.preferences.music);
   }
 
+  // 背景音樂跟著天氣走（白天、夜晚、下雨、下雪、起風，以及夜晚的組合）。
+  function currentWeatherKey() {
+    return game.weather && game.weather.key ? game.weather.key : "day";
+  }
+
   function currentThemeId() {
     const row = game.rows && game.rows.get(Math.round(game.player ? game.player.z : 0));
     return row ? row.theme : state.sessionTheme;
@@ -4681,7 +4724,7 @@
   function syncMusic() {
     const playing = state.activeSession && !state.isPaused && !document.hidden && musicAllowed();
     if (playing) {
-      sound.musicStart(currentThemeId());
+      sound.musicStart(currentWeatherKey());
     } else {
       sound.musicStop();
     }
