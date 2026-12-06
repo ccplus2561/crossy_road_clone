@@ -463,6 +463,15 @@
         voice(d, { f0: 140, f1: 70, dur: 0.07, type: "triangle", vol: 0.45, delay: 0.1 + i * 0.13, attack: 0.002 });
       }
     },
+    // 路人打招呼的「哈～囉」。
+    adult: d => {
+      voice(d, { f0: 170, f1: 215, dur: 0.14, type: "sawtooth", vol: 0.5, filter: BP(700, 2) });
+      voice(d, { f0: 235, f1: 150, dur: 0.24, type: "sawtooth", vol: 0.5, delay: 0.18, filter: BP(520, 2) });
+    },
+    // 撐傘的人輕輕哼著歌。
+    umbrella: d => {
+      [392, 440, 349, 392].forEach((f, i) => voice(d, { f0: f, dur: 0.22, type: "triangle", vol: 0.4, delay: i * 0.24, attack: 0.02, vib: { rate: 6, depth: 6 } }));
+    },
     // 平交道警示聲：兩個音高交替的金屬「叮、叮、叮」。
     crossing: d => {
       [1180, 990, 1180].forEach((f, i) => {

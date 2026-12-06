@@ -5255,12 +5255,12 @@
   // ===== 靠近才會出現的環境音效（動物叫聲、火山噴發、汽車喇叭、火車鳴笛……） =====
   // 規則：只有玩家靠近、而且每個物件一段時間只響一次；全場最短間隔 1.5 秒，所以不會一直吵。
   const amb = { seen: new Map(), lastAt: 0 };
-  const AMB_GAP = 1500;
+  const AMB_GAP = 1000;
   const AMB_COOL = 14000;
   const WALKER_SOUND = {
     hippo: "hippo", croc: "croc", monkey: "monkey", ghost: "ghost", bat: "bat",
     reindeer: "bells", compy: "chirp", ptero: "ptero", crab: "crab", dog: "dog",
-    turtle: "turtle", kid: "kid"
+    turtle: "turtle", kid: "kid", adult: "adult", umbrella: "umbrella"
   };
 
   function ambCanPlay() {
@@ -5298,7 +5298,7 @@
     }
     const dz = Math.abs(z - game.vis.z);
     const dx = Math.abs(x - game.vis.x);
-    if (dz > 2.2 || dx > 13) {
+    if (dz > 2.6 || dx > 13) {
       return;
     }
     ambTrigger(kind, kind + ":" + z.toFixed(1) + ":" + x.toFixed(1), volume * (1 - dz / 3.2) * (1 - dx / 26));
@@ -5413,8 +5413,8 @@
         if (!kind) continue;
         const dx = Math.abs(w.x - px);
         const dzw = Math.abs(row.z + w.dz - pz);
-        if (dx < 3.2 && dzw < 2) {
-          ambTrigger(kind, w, 0.9 * (1 - Math.hypot(dx, dzw) / 4.5));
+        if (dx < 5 && dzw < 2.4) {
+          ambTrigger(kind, w, 0.95 * (1 - Math.hypot(dx, dzw) / 6.5));
         }
       }
       if (Math.abs(row.z - pz) > 1.1) {
