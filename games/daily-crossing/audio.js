@@ -307,6 +307,131 @@
     whoosh: d => {
       hiss(d, { f0: 400, f1: 1500, dur: 0.35, type: "bandpass", q: 0.9, vol: 0.5, attack: 0.1 });
     },
+    // —— 場景裝飾與散步小動物的靠近音效 ——
+    parrot: d => {
+      voice(d, { f0: 900, f1: 1600, dur: 0.12, type: "sawtooth", vol: 0.4, filter: BP(1700, 2) });
+      voice(d, { f0: 1500, f1: 800, dur: 0.2, type: "sawtooth", vol: 0.4, delay: 0.14, filter: BP(1400, 2), vib: { rate: 16, depth: 60 } });
+      voice(d, { f0: 1100, f1: 1900, dur: 0.1, type: "sawtooth", vol: 0.35, delay: 0.4, filter: BP(1800, 2) });
+    },
+    buzz: d => {
+      voice(d, { f0: 330, f1: 380, dur: 0.7, type: "sawtooth", vol: 0.2, filter: LP(1400), attack: 0.1, vib: { rate: 60, depth: 30 } });
+      hiss(d, { f0: 4500, dur: 0.6, type: "bandpass", q: 3, vol: 0.12, attack: 0.1 });
+    },
+    crackle: d => {
+      [0, 0.09, 0.2, 0.24, 0.38, 0.47, 0.6].forEach((t, i) => hiss(d, { f0: 2500 + (i % 3) * 800, f1: 1200, dur: 0.03, type: "bandpass", q: 1.2, vol: 0.5, delay: t, attack: 0.002 }));
+      hiss(d, { f0: 300, dur: 0.7, type: "lowpass", vol: 0.2, attack: 0.1 });
+    },
+    crystal: d => {
+      [2093, 2637, 3136].forEach((f, i) => {
+        voice(d, { f0: f, dur: 0.5, type: "sine", vol: 0.28, delay: i * 0.09, attack: 0.003 });
+        voice(d, { f0: f * 1.5, dur: 0.3, type: "sine", vol: 0.1, delay: i * 0.09, attack: 0.003 });
+      });
+    },
+    crow: d => {
+      [0, 0.28, 0.54].forEach((t, i) => voice(d, { f0: 520 - i * 30, f1: 300, dur: 0.2, type: "sawtooth", vol: 0.5, delay: t, filter: BP(900, 1.5), attack: 0.01, vib: { rate: 40, depth: 25 } }));
+    },
+    moan: d => {
+      voice(d, { f0: 200, f1: 130, dur: 1.2, type: "sine", vol: 0.5, attack: 0.3, vib: { rate: 4, depth: 10 } });
+      hiss(d, { f0: 500, f1: 900, dur: 1.2, type: "bandpass", q: 2, vol: 0.2, attack: 0.4 });
+    },
+    cackle: d => {
+      [0, 0.14, 0.28, 0.42, 0.56].forEach((t, i) => voice(d, { f0: 380 + (i % 2) * 90, f1: 240, dur: 0.1, type: "sawtooth", vol: 0.4, delay: t, filter: BP(800, 1.5), attack: 0.008 }));
+    },
+    lamp: d => {
+      voice(d, { f0: 120, dur: 0.6, type: "sawtooth", vol: 0.2, filter: LP(500), attack: 0.05 });
+      [0.25, 0.32, 0.5].forEach(t => hiss(d, { f0: 3500, dur: 0.025, type: "highpass", vol: 0.35, delay: t, attack: 0.002 }));
+    },
+    creak: d => {
+      voice(d, { f0: 160, f1: 420, dur: 0.7, type: "sawtooth", vol: 0.28, filter: BP(600, 4), attack: 0.1, vib: { rate: 26, depth: 40 } });
+      voice(d, { f0: 420, f1: 200, dur: 0.4, type: "sawtooth", vol: 0.22, delay: 0.7, filter: BP(500, 4), vib: { rate: 22, depth: 30 } });
+    },
+    twinkle: d => {
+      [2093, 2637, 3136, 2637, 3520].forEach((f, i) => voice(d, { f0: f, dur: 0.2, type: "sine", vol: 0.3, delay: i * 0.08, attack: 0.003 }));
+    },
+    snowcrunch: d => {
+      [0, 0.2, 0.42].forEach(t => {
+        hiss(d, { f0: 3800, f1: 2400, dur: 0.14, type: "bandpass", q: 1.5, vol: 0.45, delay: t, attack: 0.01 });
+        hiss(d, { f0: 1200, f1: 700, dur: 0.1, type: "bandpass", q: 1, vol: 0.2, delay: t + 0.03, attack: 0.01 });
+      });
+    },
+    icecreak: d => {
+      voice(d, { f0: 1400, f1: 500, dur: 0.5, type: "sine", vol: 0.3, attack: 0.02, vib: { rate: 30, depth: 120 } });
+      voice(d, { f0: 190, f1: 80, dur: 0.18, type: "sine", vol: 0.6, delay: 0.5, attack: 0.004 });
+      hiss(d, { f0: 5500, f1: 3500, dur: 0.15, type: "highpass", vol: 0.3, delay: 0.5, attack: 0.002 });
+    },
+    radio: d => {
+      hiss(d, { f0: 2500, dur: 0.35, type: "bandpass", q: 1, vol: 0.3, attack: 0.02 });
+      [1100, 900, 1300].forEach((f, i) => voice(d, { f0: f, dur: 0.08, type: "square", vol: 0.14, delay: 0.38 + i * 0.12, filter: LP(2000) }));
+    },
+    flap: d => {
+      [0, 0.1, 0.18, 0.3, 0.38, 0.5].forEach((t, i) => hiss(d, { f0: 1500 + (i % 2) * 600, f1: 600, dur: 0.07, type: "bandpass", q: 0.8, vol: 0.4, delay: t, attack: 0.01 }));
+    },
+    plop: d => {
+      [0, 0.28].forEach((t, i) => {
+        voice(d, { f0: 520 - i * 80, f1: 200, dur: 0.1, type: "sine", vol: 0.55, delay: t, attack: 0.004 });
+        hiss(d, { f0: 2000, f1: 800, dur: 0.12, type: "lowpass", vol: 0.2, delay: t, attack: 0.004 });
+      });
+    },
+    shiphorn: d => {
+      honk(d, [92, 138], 1.1, { vol: 0.34, lp: 600, attack: 0.1, rel: 0.25 });
+    },
+    dingdong: d => {
+      voice(d, { f0: 1319, dur: 0.35, type: "triangle", vol: 0.4, attack: 0.004 });
+      voice(d, { f0: 1047, dur: 0.55, type: "triangle", vol: 0.4, delay: 0.3, attack: 0.004 });
+    },
+    chatter: d => {
+      [0, 0.14, 0.26, 0.44, 0.58, 0.72].forEach((t, i) => voice(d, { f0: 220 + (i * 53) % 130, f1: 180 + (i * 31) % 90, dur: 0.1, type: "sawtooth", vol: 0.26, delay: t, filter: BP(700 + (i % 3) * 150, 2), attack: 0.02 }));
+    },
+    furin: d => {
+      [0, 0.12, 0.31, 0.5].forEach((t, i) => voice(d, { f0: 2600 + (i % 3) * 330, dur: 0.5, type: "sine", vol: 0.26, delay: t, attack: 0.003 }));
+      hiss(d, { f0: 800, f1: 1600, dur: 0.5, type: "bandpass", q: 0.7, vol: 0.1, attack: 0.15 });
+    },
+    templebell: d => {
+      [220, 441, 662, 1110].forEach((f, i) => voice(d, { f0: f, dur: 1.6 - i * 0.3, type: "sine", vol: 0.5 - i * 0.1, attack: 0.004 }));
+    },
+    bamboo: d => {
+      hiss(d, { f0: 600, f1: 400, dur: 0.4, type: "lowpass", vol: 0.15, attack: 0.1 });
+      voice(d, { f0: 600, f1: 420, dur: 0.1, type: "triangle", vol: 0.7, delay: 0.45, attack: 0.002 });
+      voice(d, { f0: 1200, f1: 800, dur: 0.06, type: "sine", vol: 0.2, delay: 0.45, attack: 0.002 });
+    },
+    wave: d => {
+      hiss(d, { f0: 300, f1: 1800, dur: 0.8, type: "bandpass", q: 0.6, vol: 0.5, attack: 0.4 });
+      hiss(d, { f0: 1800, f1: 400, dur: 0.8, type: "bandpass", q: 0.6, vol: 0.4, delay: 0.8, attack: 0.1 });
+    },
+    gull: d => {
+      voice(d, { f0: 1500, f1: 2400, dur: 0.2, type: "sawtooth", vol: 0.3, filter: BP(2000, 2), vib: { rate: 20, depth: 80 } });
+      voice(d, { f0: 2400, f1: 1300, dur: 0.35, type: "sawtooth", vol: 0.3, delay: 0.2, filter: BP(1800, 2), vib: { rate: 20, depth: 80 } });
+      voice(d, { f0: 1900, f1: 1200, dur: 0.2, type: "sawtooth", vol: 0.25, delay: 0.65, filter: BP(1700, 2) });
+    },
+    clink: d => {
+      [0, 0.18, 0.4].forEach((t, i) => voice(d, { f0: 3200 + i * 300, dur: 0.12, type: "triangle", vol: 0.35, delay: t, attack: 0.002 }));
+    },
+    boing: d => {
+      [0, 0.22, 0.4].forEach((t, i) => voice(d, { f0: 150, f1: 320, dur: 0.12 - i * 0.02, type: "sine", vol: 0.7 - i * 0.15, delay: t, attack: 0.004, vib: { rate: 20, depth: 15 } }));
+    },
+    wind: d => {
+      hiss(d, { f0: 500, f1: 1100, dur: 1.2, type: "bandpass", q: 3, vol: 0.4, attack: 0.5 });
+      voice(d, { f0: 380, f1: 450, dur: 1.2, type: "sine", vol: 0.12, attack: 0.5, vib: { rate: 3, depth: 15 } });
+    },
+    rattle: d => {
+      for (let i = 0; i < 14; i += 1) hiss(d, { f0: 5200, dur: 0.02, type: "highpass", vol: 0.3, delay: i * 0.035, attack: 0.002 });
+      hiss(d, { f0: 3500, f1: 2500, dur: 0.5, type: "highpass", vol: 0.15, attack: 0.05 });
+    },
+    water: d => {
+      for (let i = 0; i < 6; i += 1) voice(d, { f0: 500 + (i * 137) % 400, f1: 900 + (i * 91) % 500, dur: 0.06, type: "sine", vol: 0.3, delay: i * 0.1, attack: 0.003 });
+      hiss(d, { f0: 2500, f1: 2000, dur: 0.7, type: "bandpass", q: 0.8, vol: 0.15, attack: 0.1 });
+    },
+    mystic: d => {
+      voice(d, { f0: 110, f1: 100, dur: 1.4, type: "sine", vol: 0.55, attack: 0.4, vib: { rate: 3, depth: 4 } });
+      voice(d, { f0: 165, f1: 150, dur: 1.4, type: "sine", vol: 0.3, attack: 0.5 });
+    },
+    turtle: d => {
+      hiss(d, { f0: 1800, f1: 900, dur: 0.3, type: "bandpass", q: 1, vol: 0.2, attack: 0.05 });
+      voice(d, { f0: 300, f1: 360, dur: 0.12, type: "sine", vol: 0.35, delay: 0.3, vib: { rate: 18, depth: 12 } });
+    },
+    kid: d => {
+      [0, 0.1, 0.2, 0.3].forEach((t, i) => voice(d, { f0: 750 + (i % 2) * 100, f1: 600, dur: 0.07, type: "triangle", vol: 0.4, delay: t, filter: BP(1300, 1.5), attack: 0.008 }));
+    },
     // —— 即將撞上時的警告音（比一般環境音更急促） ——
     carhorn: d => {
       honk(d, [420, 525], 0.34, { vol: 0.3 });
