@@ -118,6 +118,10 @@
     }
     gain.gain.setValueAtTime(0.0001, t0);
     gain.gain.exponentialRampToValueAtTime(Math.max(o.vol, 0.0002), t0 + (o.attack || 0.015));
+    if (o.hold !== undefined) {
+      // 持續音（喇叭）：音量維持到快結束才收掉，不會像撥弦一樣一直衰減。
+      gain.gain.setValueAtTime(Math.max(o.vol, 0.0002), Math.max(t0 + (o.attack || 0.015), t1 - o.hold));
+    }
     gain.gain.exponentialRampToValueAtTime(0.0001, t1);
     if (o.filter) {
       const filter = context.createBiquadFilter();
@@ -184,6 +188,16 @@
   // 每個音效都是一個函式 (dest)；dest 是這一次播放專用的音量節點。
   const LP = (freq, q = 0.7) => ({ type: "lowpass", freq, q });
   const BP = (freq, q = 2) => ({ type: "bandpass", freq, q });
+  // 汽車喇叭：兩個音同時響（約差大三度），每個音用鋸齒波加一點失諧的方波，音量持續到結尾才收，
+  // 才會有真喇叭「叭——」的厚實感；不像之前會一路衰減而聽起來怪怪的。
+  function honk(d, notes, dur, o = {}) {
+    const vol = o.vol || 0.3;
+    const delay = o.delay || 0;
+    notes.forEach(freq => {
+      voice(d, { f0: freq, dur, type: "sawtooth", vol, delay, filter: LP(o.lp || 1900, 0.8), attack: o.attack || 0.012, hold: o.rel || 0.05 });
+      voice(d, { f0: freq * 1.008, dur, type: "square", vol: vol * 0.3, delay, filter: LP(o.lp || 1900, 0.8), attack: o.attack || 0.012, hold: o.rel || 0.05 });
+    });
+  }
   const AMBIENT = {
     penguin: d => {
       voice(d, { f0: 560, f1: 430, dur: 0.17, type: "sawtooth", vol: 0.5, filter: BP(1100, 1.5) });
@@ -272,16 +286,13 @@
       voice(d, { f0: 300, f1: 180, dur: 0.12, type: "square", vol: 0.4, delay: 0.2, filter: LP(900) });
     },
     horn: d => {
-      voice(d, { f0: 440, dur: 0.24, type: "square", vol: 0.28, filter: LP(1700), attack: 0.01 });
-      voice(d, { f0: 554, dur: 0.24, type: "square", vol: 0.24, filter: LP(1700), attack: 0.01 });
+      honk(d, [420, 525], 0.32, { vol: 0.26 });
     },
     truckhorn: d => {
-      voice(d, { f0: 175, dur: 0.7, type: "sawtooth", vol: 0.38, filter: LP(900), attack: 0.03 });
-      voice(d, { f0: 220, dur: 0.7, type: "sawtooth", vol: 0.32, filter: LP(900), attack: 0.03 });
+      honk(d, [175, 220], 0.75, { vol: 0.3, lp: 1100, attack: 0.04, rel: 0.12 });
     },
     bushorn: d => {
-      voice(d, { f0: 262, dur: 0.45, type: "sawtooth", vol: 0.34, filter: LP(1100), attack: 0.02 });
-      voice(d, { f0: 330, dur: 0.45, type: "sawtooth", vol: 0.28, filter: LP(1100), attack: 0.02 });
+      honk(d, [290, 365], 0.5, { vol: 0.28, lp: 1300, attack: 0.025, rel: 0.1 });
     },
     train: d => {
       [311, 370, 466].forEach(freq => {
@@ -298,19 +309,15 @@
     },
     // —— 即將撞上時的警告音（比一般環境音更急促） ——
     carhorn: d => {
-      voice(d, { f0: 440, dur: 0.2, type: "square", vol: 0.34, filter: LP(1700), attack: 0.008 });
-      voice(d, { f0: 554, dur: 0.2, type: "square", vol: 0.3, filter: LP(1700), attack: 0.008 });
-      voice(d, { f0: 440, dur: 0.28, type: "square", vol: 0.34, filter: LP(1700), delay: 0.24, attack: 0.008 });
-      voice(d, { f0: 554, dur: 0.28, type: "square", vol: 0.3, filter: LP(1700), delay: 0.24, attack: 0.008 });
+      honk(d, [420, 525], 0.34, { vol: 0.3 });
     },
     taxihorn: d => {
-      voice(d, { f0: 660, dur: 0.14, type: "square", vol: 0.3, filter: LP(2000), attack: 0.006 });
-      voice(d, { f0: 660, dur: 0.14, type: "square", vol: 0.3, filter: LP(2000), delay: 0.18, attack: 0.006 });
+      honk(d, [480, 600], 0.16, { vol: 0.28 });
+      honk(d, [480, 600], 0.16, { vol: 0.28, delay: 0.24 });
     },
     sporthorn: d => {
-      voice(d, { f0: 740, dur: 0.12, type: "square", vol: 0.3, filter: LP(2300), attack: 0.005 });
-      voice(d, { f0: 932, dur: 0.12, type: "square", vol: 0.26, filter: LP(2300), attack: 0.005 });
-      hiss(d, { f0: 500, f1: 1800, dur: 0.3, type: "bandpass", q: 0.9, vol: 0.4, attack: 0.08 });
+      honk(d, [560, 700], 0.2, { vol: 0.26, lp: 2300 });
+      hiss(d, { f0: 500, f1: 1800, dur: 0.3, type: "bandpass", q: 0.9, vol: 0.3, attack: 0.08 });
     },
     bikebell: d => {
       [0, 0.15, 0.3].forEach(delay => {
@@ -722,7 +729,7 @@
       failJingle(d, 0.85);
     },
     horn: d => {
-      [440, 554].forEach(freq => voice(d, { f0: freq, dur: 0.28, type: "square", vol: 0.3, filter: LP(1700), attack: 0.01 }));
+      honk(d, [420, 525], 0.3, { vol: 0.3 });
       crash(d, 0.26);
       failJingle(d, 0.9);
     },
