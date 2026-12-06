@@ -1314,8 +1314,12 @@
     game.width = rect.width;
     game.height = rect.height;
     game.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    elements.gameCanvas.width = Math.round(game.width * game.pixelRatio);
-    elements.gameCanvas.height = Math.round(game.height * game.pixelRatio);
+    const cw = Math.round(game.width * game.pixelRatio);
+    const ch = Math.round(game.height * game.pixelRatio);
+    if (elements.gameCanvas.width !== cw || elements.gameCanvas.height !== ch) {
+      elements.gameCanvas.width = cw;
+      elements.gameCanvas.height = ch;
+    }
     gameContext.setTransform(game.pixelRatio, 0, 0, game.pixelRatio, 0, 0);
     drawGameScene(performance.now());
   }
@@ -4294,10 +4298,15 @@
 
     updateWeather(timestamp);
     const skyCss = updateSky();
-    const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, skyCss[0]);
-    sky.addColorStop(1, skyCss[1]);
-    ctx.fillStyle = sky;
+    const skyKey = skyCss[0] + "|" + skyCss[1] + "|" + height;
+    if (ctx.__skyKey !== skyKey) {
+      const g = ctx.createLinearGradient(0, 0, 0, height);
+      g.addColorStop(0, skyCss[0]);
+      g.addColorStop(1, skyCss[1]);
+      ctx.__skyKey = skyKey;
+      ctx.__sky = g;
+    }
+    ctx.fillStyle = ctx.__sky;
     ctx.fillRect(0, 0, width, height);
 
     drawNightSky(ctx, timestamp, width, height);
@@ -4480,6 +4489,12 @@
     if (!game.running) {
       return;
     }
+    // 高更新率螢幕（90/120Hz）限制在約 60fps，省電且減少發燙；暫停時不重繪。
+    if (game.lastFrame && !game.over && (state.isPaused || timestamp - game.lastFrame < 15)) {
+      if (state.isPaused) game.lastFrame = timestamp;
+      game.frame = window.requestAnimationFrame(gameLoop);
+      return;
+    }
     const delta = game.lastFrame ? Math.min((timestamp - game.lastFrame) / 1000, 0.045) : 0;
     game.lastFrame = timestamp;
 
@@ -4501,8 +4516,11 @@
         game.hitCar = hitCar;
         beginGameOver(timestamp, carHit ? "car" : waterFall ? (drifted ? "drift" : "water") : "slow");
       } else {
-        for (const z of game.rows.keys()) {
-          if (z < game.player.z - 5) game.rows.delete(z);
+        if (game.cleanZ !== game.player.z) {
+          game.cleanZ = game.player.z;
+          for (const z of game.rows.keys()) {
+            if (z < game.player.z - 5) game.rows.delete(z);
+          }
         }
       }
     }
@@ -4524,8 +4542,16 @@
     }
     const x = game.vis ? game.vis.x : 0;
     const level = side => Math.max(0, Math.min(1, (side * x - EDGE_WARN_START) / (X_LIMIT - EDGE_WARN_START)));
-    left.style.opacity = String(level(-1).toFixed(2));
-    right.style.opacity = String(level(1).toFixed(2));
+    const l = level(-1).toFixed(2);
+    const r = level(1).toFixed(2);
+    if (l !== updateEdgeWarning.l) {
+      updateEdgeWarning.l = l;
+      left.style.opacity = l;
+    }
+    if (r !== updateEdgeWarning.r) {
+      updateEdgeWarning.r = r;
+      right.style.opacity = r;
+    }
   }
 
   // ===== 大廳示範：電腦自動玩目前選擇的冒險主題（沙漠就是沙漠、南極就是南極，畫面與正式遊戲相同） =====
@@ -4779,6 +4805,7 @@
     const homeView = $("view-home");
     const onHome = homeView && !homeView.hidden;
     if (document.hidden) {
+      pause();
       stopLobbyDemo();
     } else if (onHome && !state.activeSession) {
       startLobbyDemo();
@@ -4990,12 +5017,18 @@
         });
       });
     }
+    let resizeQueued = false;
     window.addEventListener("resize", () => {
-      positionDockPop();
-      resizeGameCanvas();
-      if (resizeLobbyCanvas() && !lobby.running && lobby.reduced) {
-        withDemo(() => drawGameScene(performance.now()));
-      }
+      if (resizeQueued) return;
+      resizeQueued = true;
+      window.requestAnimationFrame(() => {
+        resizeQueued = false;
+        positionDockPop();
+        resizeGameCanvas();
+        if (resizeLobbyCanvas() && !lobby.running && lobby.reduced) {
+          withDemo(() => drawGameScene(performance.now()));
+        }
+      });
     });
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("pagehide", handlePageHide);
