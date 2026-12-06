@@ -849,6 +849,7 @@
       window.DailyCrossingViewer.hop(character.id);
     }
     sound.click();
+    window.setTimeout(() => sound.critter(character.id, 1), 140);
     showToast(`已選擇「${character.name}」作為夥伴。`);
   }
 
@@ -896,6 +897,9 @@
     showView("game");
     resetGameBoard();
     sound.start();
+    window.setTimeout(() => {
+      if (state.activeSession && !state.isPaused) sound.critter(state.selectedCharacter, 0.8);
+    }, 260);
     syncMusic();
   }
 
@@ -1358,6 +1362,7 @@
     game.windX = 0;
     game.lastFrame = 0;
     game.lastMove = 0;
+    game.lastCritter = performance.now();
     for (let z = -5; z <= FAR_ROWS + 2; z += 1) {
       createGameRow(z);
     }
@@ -1406,6 +1411,11 @@
     game.lastMove = now;
     game.player.hopAt = now;
     sound.click();
+    // 遊戲中偶爾（至少間隔 6 秒、約三成機率）發出角色自己的叫聲，不會一直吵。
+    if (now - game.lastCritter > 6000 && Math.random() < 0.3) {
+      game.lastCritter = now;
+      sound.critter(state.selectedCharacter, 0.65);
+    }
   }
 
   // ===== 3D 透視繪製：以斜俯視鏡頭投影方塊世界，鏡頭左右跟隨角色讓角色維持在畫面中央 =====

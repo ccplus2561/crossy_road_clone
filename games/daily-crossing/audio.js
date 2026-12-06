@@ -655,6 +655,129 @@
     }, Math.max(0, delay) * 1000);
   }
 
+  // ===== 角色的動物叫聲：選到動物角色時會發出自己的叫聲 =====
+  // 選角色、開始遊戲、以及遊戲中偶爾跳躍時播放。全部即時合成，沒有任何音檔。
+  const CRITTER = {
+    chick: d => {
+      [0, 0.13, 0.26].forEach((t, i) => voice(d, { f0: 2300 + i * 120, f1: 3300, dur: 0.07, type: "sine", vol: 0.5, delay: t, attack: 0.004 }));
+    },
+    duck: d => {
+      [0, 0.21].forEach(t => {
+        voice(d, { f0: 520, f1: 330, dur: 0.15, type: "sawtooth", vol: 0.55, delay: t, filter: BP(1100, 1.6), attack: 0.01 });
+        voice(d, { f0: 1040, f1: 660, dur: 0.1, type: "square", vol: 0.1, delay: t, filter: BP(1800, 2) });
+      });
+    },
+    cat: d => {
+      voice(d, { f0: 520, f1: 880, dur: 0.2, type: "triangle", vol: 0.5, filter: BP(1500, 1.4), attack: 0.03 });
+      voice(d, { f0: 880, f1: 470, dur: 0.42, type: "triangle", vol: 0.5, delay: 0.18, filter: BP(1200, 1.4), vib: { rate: 6, depth: 10 } });
+    },
+    cow: d => {
+      voice(d, { f0: 150, f1: 125, dur: 1.1, type: "sawtooth", vol: 0.6, filter: LP(650), attack: 0.12, vib: { rate: 5, depth: 4 } });
+      voice(d, { f0: 300, f1: 250, dur: 1.0, type: "sawtooth", vol: 0.2, filter: LP(900), attack: 0.14 });
+    },
+    pig: d => {
+      [0, 0.22].forEach(t => {
+        voice(d, { f0: 230, f1: 150, dur: 0.14, type: "sawtooth", vol: 0.55, delay: t, filter: LP(750), vib: { rate: 40, depth: 10 } });
+        hiss(d, { f0: 800, dur: 0.1, type: "lowpass", vol: 0.25, delay: t });
+      });
+    },
+    frog: d => {
+      [0, 1, 2, 3].forEach(i => voice(d, { f0: 330, f1: 260, dur: 0.04, type: "square", vol: 0.35, delay: i * 0.05, filter: LP(850), attack: 0.004 }));
+      [0, 1, 2].forEach(i => voice(d, { f0: 480, f1: 380, dur: 0.05, type: "square", vol: 0.35, delay: 0.32 + i * 0.055, filter: LP(950), attack: 0.004 }));
+    },
+    rabbit: d => {
+      [0, 0.12].forEach(t => voice(d, { f0: 1900, f1: 2400, dur: 0.07, type: "sine", vol: 0.35, delay: t, attack: 0.005 }));
+      voice(d, { f0: 140, f1: 55, dur: 0.12, type: "sine", vol: 0.7, delay: 0.3, attack: 0.004 });
+    },
+    bear: d => {
+      voice(d, { f0: 120, f1: 75, dur: 0.65, type: "sawtooth", vol: 0.65, filter: LP(380), attack: 0.05, vib: { rate: 26, depth: 8 } });
+      hiss(d, { f0: 350, f1: 180, dur: 0.55, type: "lowpass", vol: 0.25 });
+    },
+    lion: d => {
+      voice(d, { f0: 190, f1: 80, dur: 1.0, type: "sawtooth", vol: 0.65, filter: LP(800), attack: 0.08, vib: { rate: 30, depth: 12 } });
+      voice(d, { f0: 95, f1: 45, dur: 1.0, type: "sawtooth", vol: 0.5, filter: LP(300), attack: 0.08 });
+      hiss(d, { f0: 700, f1: 250, dur: 0.95, type: "bandpass", q: 0.8, vol: 0.35 });
+    },
+    elephant: d => {
+      voice(d, { f0: 380, f1: 700, dur: 0.35, type: "sawtooth", vol: 0.5, filter: BP(1100, 1.2), attack: 0.04, vib: { rate: 8, depth: 12 } });
+      voice(d, { f0: 700, f1: 480, dur: 0.5, type: "sawtooth", vol: 0.5, delay: 0.32, filter: BP(1100, 1.2), vib: { rate: 8, depth: 14 } });
+      hiss(d, { f0: 1500, dur: 0.7, type: "bandpass", q: 0.8, vol: 0.14, attack: 0.05 });
+    },
+    monkey: d => {
+      [0, 0.14, 0.28].forEach(t => voice(d, { f0: 430, f1: 560, dur: 0.11, type: "triangle", vol: 0.5, delay: t, filter: BP(900, 1) }));
+      [0.5, 0.65].forEach(t => voice(d, { f0: 720, f1: 520, dur: 0.13, type: "triangle", vol: 0.5, delay: t, filter: BP(1100, 1), vib: { rate: 14, depth: 14 } }));
+    },
+    panda: d => {
+      [0, 0.4].forEach(t => voice(d, { f0: 430, f1: 340, dur: 0.35, type: "sawtooth", vol: 0.4, delay: t, filter: BP(950, 2), attack: 0.02, vib: { rate: 30, depth: 18 } }));
+    },
+    koala: d => {
+      voice(d, { f0: 95, f1: 60, dur: 0.55, type: "sawtooth", vol: 0.6, filter: LP(320), vib: { rate: 32, depth: 10 } });
+      hiss(d, { f0: 400, dur: 0.4, type: "lowpass", vol: 0.22 });
+    },
+    giraffe: d => {
+      voice(d, { f0: 110, f1: 95, dur: 0.8, type: "sine", vol: 0.55, attack: 0.2, vib: { rate: 4, depth: 4 } });
+      hiss(d, { f0: 600, f1: 300, dur: 0.3, type: "lowpass", vol: 0.2, delay: 0.6 });
+    },
+    fox: d => {
+      [0, 0.15].forEach(t => voice(d, { f0: 700, f1: 1300, dur: 0.09, type: "triangle", vol: 0.5, delay: t, filter: BP(1500, 1.2) }));
+      voice(d, { f0: 900, f1: 1150, dur: 0.28, type: "sawtooth", vol: 0.28, delay: 0.34, filter: BP(1400, 1.5), vib: { rate: 14, depth: 25 } });
+    },
+    penguin: d => AMBIENT.penguin(d),
+    shark: d => {
+      [0, 0.12, 0.26].forEach((t, i) => voice(d, { f0: 200 + i * 20, f1: 520 + i * 40, dur: 0.09, type: "sine", vol: 0.5, delay: t, filter: BP(600, 1) }));
+      hiss(d, { f0: 3000, dur: 0.06, type: "highpass", vol: 0.45, delay: 0.46, attack: 0.003 });
+      voice(d, { f0: 180, f1: 70, dur: 0.12, type: "sine", vol: 0.7, delay: 0.46, attack: 0.004 });
+    },
+    turtle: d => {
+      [0, 0.2].forEach(t => voice(d, { f0: 300, f1: 360, dur: 0.12, type: "sine", vol: 0.45, delay: t, vib: { rate: 18, depth: 12 } }));
+      hiss(d, { f0: 1800, dur: 0.12, type: "highpass", vol: 0.1, delay: 0.38 });
+    },
+    octopus: d => {
+      voice(d, { f0: 160, f1: 420, dur: 0.16, type: "sine", vol: 0.6, vib: { rate: 24, depth: 30 } });
+      voice(d, { f0: 140, f1: 380, dur: 0.18, type: "sine", vol: 0.55, delay: 0.22, vib: { rate: 24, depth: 30 } });
+      hiss(d, { f0: 900, dur: 0.1, type: "bandpass", q: 1, vol: 0.2, delay: 0.4 });
+    },
+    bee: d => {
+      voice(d, { f0: 210, f1: 260, dur: 0.65, type: "sawtooth", vol: 0.32, filter: LP(1500), attack: 0.08, vib: { rate: 70, depth: 40 } });
+      voice(d, { f0: 420, f1: 520, dur: 0.6, type: "square", vol: 0.08, filter: LP(1800), attack: 0.08, vib: { rate: 70, depth: 60 } });
+    },
+    dino: d => {
+      voice(d, { f0: 420, f1: 170, dur: 0.5, type: "sawtooth", vol: 0.55, filter: LP(1200), attack: 0.03, vib: { rate: 18, depth: 40 } });
+      hiss(d, { f0: 900, dur: 0.4, type: "bandpass", q: 0.8, vol: 0.2 });
+    },
+    dragon: d => {
+      voice(d, { f0: 150, f1: 60, dur: 0.85, type: "sawtooth", vol: 0.65, filter: LP(700), attack: 0.06, vib: { rate: 22, depth: 10 } });
+      hiss(d, { f0: 400, f1: 1800, dur: 0.6, type: "bandpass", q: 0.9, vol: 0.45, delay: 0.15, attack: 0.1 });
+    },
+    unicorn: d => {
+      voice(d, { f0: 500, f1: 1100, dur: 0.25, type: "sawtooth", vol: 0.36, filter: BP(1500, 1.5), vib: { rate: 12, depth: 30 } });
+      voice(d, { f0: 1100, f1: 520, dur: 0.5, type: "sawtooth", vol: 0.36, delay: 0.22, filter: BP(1400, 1.5), vib: { rate: 14, depth: 30 } });
+      hiss(d, { f0: 2500, dur: 0.5, type: "bandpass", q: 0.8, vol: 0.1, delay: 0.1 });
+    }
+  };
+
+  // 角色的叫聲；不是動物的角色沒有叫聲。volume 0~1。
+  function critter(id, volume = 1) {
+    if (!enabled || !CRITTER[id]) {
+      return;
+    }
+    try {
+      const context = getAudioContext();
+      if (!context) {
+        return;
+      }
+      const bus = context.createGain();
+      bus.gain.value = Math.max(0.2, Math.min(1, volume)) * 0.22;
+      bus.connect(context.destination);
+      CRITTER[id](bus);
+      window.setTimeout(() => {
+        try { bus.disconnect(); } catch { /* 已斷開 */ }
+      }, 2400);
+    } catch {
+      // 音訊失敗時不影響遊戲。
+    }
+  }
+
   // 即將撞上的警告音：比一般環境音大聲，volume 0~1。
   function warn(kind, volume = 1) {
     if (!enabled || !AMBIENT[kind]) {
@@ -868,6 +991,7 @@
     ambient,
     land,
     warn,
+    critter,
     ambienceStart,
     ambienceStop,
     ambienceSet,
