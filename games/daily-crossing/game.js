@@ -4447,6 +4447,19 @@
   }
 
   // 推進世界一格：車輛、漂流木移動、畫面捲動、鏡頭跟隨與碰撞判定（正式遊戲與大廳示範共用）。
+  // 踏腳處種類 → 落地音效種類。
+  const PLATFORM_SOUND = {
+    lily: "lily", rock: "rock", fossil: "fossil", obsidian: "glass", trunk: "wood",
+    boat: "hollow", canoe: "hollow", yakata: "hollow", coffin: "hollow",
+    banana: "squish", pumpkin: "squish", sleigh: "sleigh"
+  };
+  function platformSound(platform, theme) {
+    if (platform.kind === "ice") {
+      return theme === "polar" || theme === "xmas" ? "ice" : "wood";
+    }
+    return PLATFORM_SOUND[platform.kind] || "wood";
+  }
+
   function stepWorld(delta, scrollSpeed) {
     for (const row of game.rows.values()) {
       for (const car of row.cars) {
@@ -4490,12 +4503,20 @@
       if (!platform) {
         waterFall = true;
       } else {
+        // 跳上新的踏腳處（荷葉、木頭、石頭……）時發出落地聲。
+        if (game.player.landedOn !== platform.id) {
+          game.player.landedOn = platform.id;
+          if (state.activeSession && !game.demoView && !game.over) {
+            sound.land(platformSound(platform, currentRow.theme));
+          }
+        }
         game.player.x += platform.direction * platform.speed * delta;
         // 左右兩側不會結束遊戲：被帶到邊緣時停在邊界（琥珀色提示會亮起），木頭漂走後才會落水。
         game.player.x = Math.max(-X_LIMIT, Math.min(X_LIMIT, game.player.x));
       }
     } else {
       game.player.ridingPlatform = null;
+      game.player.landedOn = null;
     }
     return { hitCar, carHit: Boolean(hitCar), waterFall, drifted };
   }

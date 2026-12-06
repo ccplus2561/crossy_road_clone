@@ -538,6 +538,60 @@
     fx(FAIL[name], 0.3, 4000);
   }
 
+  // ===== 跳上荷葉、木頭、石頭等踏腳處的落地音效 =====
+  const LAND = {
+    wood: d => {
+      voice(d, { f0: 190, f1: 85, dur: 0.16, type: "sine", vol: 0.9, attack: 0.004 });
+      hiss(d, { f0: 900, f1: 500, dur: 0.07, type: "bandpass", q: 1.5, vol: 0.55, attack: 0.003 });
+      voice(d, { f0: 420, f1: 300, dur: 0.07, type: "triangle", vol: 0.3, delay: 0.03, filter: BP(600, 2) });
+    },
+    hollow: d => {
+      voice(d, { f0: 150, f1: 70, dur: 0.24, type: "sine", vol: 0.9, attack: 0.004 });
+      voice(d, { f0: 300, f1: 200, dur: 0.12, type: "triangle", vol: 0.35, filter: BP(450, 3) });
+      hiss(d, { f0: 700, f1: 350, dur: 0.08, type: "bandpass", q: 1.2, vol: 0.4, attack: 0.003 });
+    },
+    lily: d => {
+      voice(d, { f0: 320, f1: 140, dur: 0.14, type: "sine", vol: 0.7, attack: 0.006 });
+      hiss(d, { f0: 1800, f1: 700, dur: 0.2, type: "bandpass", q: 0.8, vol: 0.35, delay: 0.02, attack: 0.01 });
+      voice(d, { f0: 260, f1: 480, dur: 0.08, type: "sine", vol: 0.3, delay: 0.14 });
+    },
+    rock: d => {
+      hiss(d, { f0: 2200, f1: 900, dur: 0.06, type: "bandpass", q: 1.2, vol: 0.7, attack: 0.002 });
+      voice(d, { f0: 260, f1: 110, dur: 0.1, type: "sine", vol: 0.8, attack: 0.003 });
+      voice(d, { f0: 1100, f1: 800, dur: 0.05, type: "square", vol: 0.12, filter: BP(1400, 2) });
+    },
+    fossil: d => {
+      voice(d, { f0: 520, f1: 260, dur: 0.07, type: "triangle", vol: 0.7, attack: 0.002 });
+      hiss(d, { f0: 3000, f1: 1500, dur: 0.05, type: "bandpass", q: 1.5, vol: 0.45, attack: 0.002 });
+      voice(d, { f0: 330, f1: 200, dur: 0.09, type: "sine", vol: 0.4, delay: 0.03 });
+    },
+    ice: d => {
+      voice(d, { f0: 1500, f1: 900, dur: 0.1, type: "triangle", vol: 0.5, attack: 0.002 });
+      hiss(d, { f0: 5500, f1: 3500, dur: 0.12, type: "highpass", vol: 0.35, attack: 0.002 });
+      voice(d, { f0: 210, f1: 100, dur: 0.12, type: "sine", vol: 0.55, attack: 0.004 });
+    },
+    glass: d => {
+      voice(d, { f0: 980, f1: 620, dur: 0.14, type: "triangle", vol: 0.5, attack: 0.002 });
+      voice(d, { f0: 1480, f1: 930, dur: 0.1, type: "sine", vol: 0.25, attack: 0.002 });
+      voice(d, { f0: 200, f1: 90, dur: 0.1, type: "sine", vol: 0.6, attack: 0.003 });
+      hiss(d, { f0: 2200, f1: 700, dur: 0.18, type: "lowpass", vol: 0.25, delay: 0.04 });
+    },
+    squish: d => {
+      voice(d, { f0: 380, f1: 130, dur: 0.15, type: "sine", vol: 0.75, attack: 0.005, vib: { rate: 22, depth: 25 } });
+      hiss(d, { f0: 1200, f1: 500, dur: 0.1, type: "bandpass", q: 1, vol: 0.3, attack: 0.005 });
+    },
+    sleigh: d => {
+      LAND.wood(d);
+      [0.02, 0.08, 0.15, 0.22].forEach((delay, i) => {
+        voice(d, { f0: 2700 + (i % 2) * 500, dur: 0.14, type: "triangle", vol: 0.22, delay, attack: 0.003 });
+      });
+    }
+  };
+
+  function land(kind) {
+    fx(LAND[kind] || LAND.wood, 0.24, 1500);
+  }
+
   window.GameAudio = Object.freeze({
     setEnabled,
     click,
@@ -548,6 +602,7 @@
     success,
     fail,
     ambient,
+    land,
     musicStart,
     musicStop,
     musicTheme
