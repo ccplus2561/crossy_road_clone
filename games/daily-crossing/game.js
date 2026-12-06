@@ -935,7 +935,7 @@
     $("result-reason-icon").textContent = info.icon;
     $("result-reason").textContent = info.label;
     $("result-subtitle").textContent = info.subtitle;
-    sound.fail(reason);
+    sound.fail(reason, { car: game.hitCar ? game.hitCar.kind : "", lava: info === LAVA_END[reason] });
   }
 
   function showResultDialog() {

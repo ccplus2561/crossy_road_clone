@@ -89,24 +89,6 @@
     playTone(784, 0.18, "triangle", 0.04, 0.2);
   }
 
-  // 結束音效：撞車用低沉的下滑音，落水用較輕的水聲，被追上用急促的提示音。
-  function fail(kind) {
-    if (kind === "slow") {
-      playTone(330, 0.12, "triangle", 0.04);
-      playTone(247, 0.2, "triangle", 0.04, 0.12);
-      return;
-    }
-    if (kind === "water" || kind === "drift") {
-      playTone(520, 0.08, "sine", 0.04);
-      playTone(390, 0.14, "sine", 0.035, 0.07);
-      playTone(260, 0.22, "sine", 0.03, 0.16);
-      return;
-    }
-    playTone(220, 0.12, "sawtooth", 0.05);
-    playTone(150, 0.22, "square", 0.045, 0.08);
-    playTone(98, 0.3, "sawtooth", 0.04, 0.2);
-  }
-
   // ===== 合成音效工具（全部用 Web Audio 即時合成，不需要任何音檔） =====
   let noiseBuffer = null;
 
@@ -445,6 +427,115 @@
     window.setTimeout(() => {
       try { gain.disconnect(); } catch { /* 已斷開 */ }
     }, 600);
+  }
+
+  // ===== 冒險結束音效：依結束原因播放（撞車、掉水、岩漿、被追上……） =====
+  function fx(build, level = 0.3, ttl = 3200) {
+    if (!enabled) {
+      return;
+    }
+    try {
+      const context = getAudioContext();
+      if (!context) {
+        return;
+      }
+      const bus = context.createGain();
+      bus.gain.value = level;
+      bus.connect(context.destination);
+      build(bus);
+      window.setTimeout(() => {
+        try { bus.disconnect(); } catch { /* 已斷開 */ }
+      }, ttl);
+    } catch {
+      // 音訊失敗時不影響遊戲。
+    }
+  }
+
+  // 撞擊：低頻悶響 + 金屬撞擊 + 玻璃碎片，delay 為開始時間。
+  function crash(d, delay = 0, heavy = 1) {
+    hiss(d, { f0: 1100, f1: 120, dur: 0.45 * heavy, type: "lowpass", vol: 1, delay, attack: 0.004 });
+    voice(d, { f0: 150, f1: 38, dur: 0.42 * heavy, type: "sine", vol: 1, delay, attack: 0.004 });
+    voice(d, { f0: 320, f1: 170, dur: 0.14, type: "square", vol: 0.45, delay, filter: BP(700, 1.2), attack: 0.003 });
+    voice(d, { f0: 210, f1: 120, dur: 0.18, type: "square", vol: 0.35, delay: delay + 0.07, filter: BP(500, 1.2), attack: 0.003 });
+    hiss(d, { f0: 5200, f1: 3000, dur: 0.22, type: "highpass", vol: 0.3, delay: delay + 0.03, attack: 0.004 });
+  }
+
+  function splash(d, delay = 0) {
+    hiss(d, { f0: 2600, f1: 500, dur: 0.5, type: "bandpass", q: 0.8, vol: 0.95, delay, attack: 0.01 });
+    voice(d, { f0: 520, f1: 190, dur: 0.28, type: "sine", vol: 0.5, delay, attack: 0.005 });
+    [0.3, 0.46, 0.62, 0.74].forEach((t, i) => {
+      voice(d, { f0: 230 + i * 25, f1: 520 + i * 40, dur: 0.09, type: "sine", vol: 0.45, delay: delay + t });
+    });
+  }
+
+  // 結尾的「失敗」下滑小曲，讓玩家清楚知道這一局結束了。
+  function failJingle(d, delay) {
+    [392, 330, 262].forEach((freq, i) => {
+      voice(d, { f0: freq, dur: i === 2 ? 0.4 : 0.16, type: "triangle", vol: 0.5, delay: delay + i * 0.17, attack: 0.01 });
+    });
+  }
+
+  const FAIL = {
+    car: d => {
+      hiss(d, { f0: 2400, f1: 1300, dur: 0.3, type: "bandpass", q: 3, vol: 0.5, attack: 0.03 });
+      voice(d, { f0: 950, f1: 620, dur: 0.28, type: "sawtooth", vol: 0.3, filter: BP(1500, 3), attack: 0.03 });
+      crash(d, 0.22);
+      failJingle(d, 0.85);
+    },
+    horn: d => {
+      [440, 554].forEach(freq => voice(d, { f0: freq, dur: 0.28, type: "square", vol: 0.3, filter: LP(1700), attack: 0.01 }));
+      crash(d, 0.26);
+      failJingle(d, 0.9);
+    },
+    train: d => {
+      [311, 370, 466].forEach(freq => voice(d, { f0: freq, dur: 0.6, type: "sawtooth", vol: 0.3, filter: LP(1300), attack: 0.04 }));
+      crash(d, 0.4, 1.4);
+      failJingle(d, 1.05);
+    },
+    dino: d => {
+      AMBIENT.roar(d);
+      crash(d, 0.55, 0.8);
+      failJingle(d, 1.15);
+    },
+    bike: d => {
+      AMBIENT.bell(d);
+      crash(d, 0.3, 0.6);
+      failJingle(d, 0.9);
+    },
+    water: d => {
+      splash(d, 0);
+      failJingle(d, 0.9);
+    },
+    lava: d => {
+      hiss(d, { f0: 1800, f1: 200, dur: 0.9, type: "lowpass", vol: 0.9, attack: 0.02 });
+      hiss(d, { f0: 6000, f1: 4000, dur: 0.7, type: "highpass", vol: 0.28, delay: 0.05, attack: 0.02 });
+      voice(d, { f0: 95, f1: 45, dur: 0.7, type: "sine", vol: 0.9, attack: 0.01 });
+      [0.35, 0.5, 0.68].forEach((t, i) => voice(d, { f0: 180 + i * 30, f1: 420 + i * 50, dur: 0.1, type: "sine", vol: 0.45, delay: t }));
+      failJingle(d, 0.95);
+    },
+    slow: d => {
+      hiss(d, { f0: 300, f1: 1400, dur: 0.45, type: "bandpass", q: 0.9, vol: 0.55, attack: 0.15 });
+      voice(d, { f0: 392, f1: 196, dur: 0.55, type: "sawtooth", vol: 0.4, filter: LP(1200), vib: { rate: 6, depth: 8 } });
+      voice(d, { f0: 330, f1: 165, dur: 0.7, type: "sawtooth", vol: 0.36, filter: LP(1100), delay: 0.3, vib: { rate: 6, depth: 8 } });
+      failJingle(d, 1.0);
+    }
+  };
+
+  // kind：結束原因（car / water / drift / slow）；detail.car：撞到的車種；detail.lava：掉進的是岩漿。
+  function fail(kind, detail = {}) {
+    let name = "car";
+    if (kind === "slow") {
+      name = "slow";
+    } else if (kind === "water" || kind === "drift") {
+      name = detail.lava ? "lava" : "water";
+    } else {
+      const car = detail.car;
+      if (car === "train") name = "train";
+      else if (car === "raptor" || car === "trex" || car === "trike") name = "dino";
+      else if (car === "bike") name = "bike";
+      else if (car === "bus" || car === "truck" || car === "car" || car === "taxi") name = "horn";
+    }
+    fx(FAIL[name], 0.3, 4000);
   }
 
   window.GameAudio = Object.freeze({
