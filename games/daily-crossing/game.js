@@ -3815,12 +3815,28 @@
     if (!facing) {
       return b;
     }
-    const [x0, y0, z0, x1, y1, z1, color] = b;
+    const [x0, y0, z0, x1, y1, z1, color, opts] = b;
     if (facing > 0) {
-      return [Math.min(z0, z1), y0, Math.min(-x0, -x1), Math.max(z0, z1), y1, Math.max(-x0, -x1), color];
+      return [Math.min(z0, z1), y0, Math.min(-x0, -x1), Math.max(z0, z1), y1, Math.max(-x0, -x1), color, opts];
     }
-    return [Math.min(-z0, -z1), y0, Math.min(x0, x1), Math.max(-z0, -z1), y1, Math.max(x0, x1), color];
+    return [Math.min(-z0, -z1), y0, Math.min(x0, x1), Math.max(-z0, -z1), y1, Math.max(x0, x1), color, opts];
   }
+
+  // 內建小雞：以方塊組成（面向 +z），這樣左右移動時也能像其他角色一樣轉向側面。
+  const CHICK_BODY = { id: "__chick", fixedScale: 1, model: [
+    [-0.17, 0, -0.08, -0.07, 0.1, 0.04, "#e99a44"],
+    [0.07, 0, -0.08, 0.17, 0.1, 0.04, "#e99a44"],
+    [-0.08, 0.38, 0.27, 0.08, 0.48, 0.37, "#f39a43"],
+    [-0.3, 0.08, -0.27, 0.3, 0.68, 0.27, "#ffda74", { top: "#ffe9a6", side: "#e3b858" }],
+    [-0.37, 0.22, -0.12, -0.3, 0.5, 0.12, "#ffe7a3", { side: "#d9ad55" }],
+    [0.3, 0.22, -0.12, 0.37, 0.5, 0.12, "#ffe7a3", { side: "#d9ad55" }],
+    [-0.1, 0.34, -0.37, 0.1, 0.6, -0.27, "#f0c35a", { top: "#ffe08a" }],
+    [-0.21, 0.68, -0.17, 0.21, 0.82, 0.17, "#fff0c1", { side: "#e0c98f" }],
+    [-0.1, 0.82, -0.05, -0.01, 0.94, 0.05, "#ee795e"],
+    [0.02, 0.82, -0.05, 0.11, 0.9, 0.05, "#ee795e"],
+    [-0.22, 0.71, 0.05, -0.21, 0.78, 0.11, "#2b2b2b"],
+    [0.21, 0.71, 0.05, 0.22, 0.78, 0.11, "#2b2b2b"]
+  ] };
 
   function getPlayerModel(character, facing = 0) {
     const key = `${character.id}|${facing}`;
@@ -3828,7 +3844,7 @@
       return playerModelCache.get(key);
     }
     const height = Math.max(0.5, ...character.model.map(b => b[4]));
-    const scale = Math.min(1.15, 1.1 / height);
+    const scale = character.fixedScale || Math.min(1.15, 1.1 / height);
     const depth = b => -0.79 * (b[1] + b[4]) / 2 + 0.62 * (b[2] + b[5]) / 2;
     const boxes = character.model.map(b => turnBox(b, facing)).sort((a, b) => (depth(b) - depth(a)) || (Math.abs(b[0] + b[3]) - Math.abs(a[0] + a[3])));
     const result = { boxes, scale };
@@ -3856,7 +3872,7 @@
       if (character.model && character.model.length && typeof character.draw !== "function") {
         const m = getPlayerModel(character, game.player.facing || 0);
         m.boxes.forEach(b => {
-          drawBox(ctx, vx + b[0] * m.scale, vx + b[3] * m.scale, base + b[1] * m.scale, base + b[4] * m.scale, vz + b[2] * m.scale, vz + b[5] * m.scale, b[6]);
+          drawBox(ctx, vx + b[0] * m.scale, vx + b[3] * m.scale, base + b[1] * m.scale, base + b[4] * m.scale, vz + b[2] * m.scale, vz + b[5] * m.scale, b[6], b[7]);
         });
         return;
       }
@@ -3873,23 +3889,11 @@
       return;
     }
 
-    const y0 = base + 0.08;
-    // 小雞面向前方（遠離鏡頭），所以畫面中看到的是牠的背面。
-    drawBox(ctx, vx - 0.17, vx - 0.07, base, y0 + 0.02, vz - 0.08, vz + 0.04, "#e99a44");
-    drawBox(ctx, vx + 0.07, vx + 0.17, base, y0 + 0.02, vz - 0.08, vz + 0.04, "#e99a44");
-    // 嘴在前方，只會從身體上方探出一點點
-    drawBox(ctx, vx - 0.08, vx + 0.08, y0 + 0.3, y0 + 0.4, vz + 0.27, vz + 0.37, "#f39a43");
-    drawBox(ctx, vx - 0.3, vx + 0.3, y0, y0 + 0.6, vz - 0.27, vz + 0.27, "#ffda74", {
-      top: "#ffe9a6",
-      side: "#e3b858"
+    const chick = getPlayerModel(CHICK_BODY, game.player.facing || 0);
+    chick.boxes.forEach(b => {
+      drawBox(ctx, vx + b[0], vx + b[3], base + b[1], base + b[4], vz + b[2], vz + b[5], b[6], b[7]);
     });
-    drawBox(ctx, vx - 0.37, vx - 0.3, y0 + 0.14, y0 + 0.42, vz - 0.12, vz + 0.12, "#ffe7a3", { side: "#d9ad55" });
-    drawBox(ctx, vx + 0.3, vx + 0.37, y0 + 0.14, y0 + 0.42, vz - 0.12, vz + 0.12, "#ffe7a3", { side: "#d9ad55" });
-    // 尾巴
-    drawBox(ctx, vx - 0.1, vx + 0.1, y0 + 0.26, y0 + 0.52, vz - 0.37, vz - 0.27, "#f0c35a", { top: "#ffe08a" });
-    drawBox(ctx, vx - 0.21, vx + 0.21, y0 + 0.6, y0 + 0.74, vz - 0.17, vz + 0.17, "#fff0c1", { side: "#e0c98f" });
-    drawBox(ctx, vx - 0.1, vx - 0.01, y0 + 0.74, y0 + 0.86, vz - 0.05, vz + 0.05, "#ee795e");
-    drawBox(ctx, vx + 0.02, vx + 0.11, y0 + 0.74, y0 + 0.82, vz - 0.05, vz + 0.05, "#ee795e");
+    return;
   }
 
   // 天空顏色：跟著角色目前所在的主題慢慢變化（叢林翠綠、火山橘紅、萬聖夜紫、聖誕淡藍）。
