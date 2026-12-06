@@ -94,6 +94,53 @@
       subtitle: "黑曜石會一直漂移，記得趕在被帶出畫面前往前跳。"
     }
   };
+  // 依主題顯示落水／被帶出邊界的結束內容（火山是岩漿、南北極是冰海、叢林是沼澤……）。
+  const THEME_WATER_END = {
+    classic: {
+      water: { icon: "🌊", label: "掉進河裡", subtitle: "河面上要踩在漂流木或荷葉上，跳之前先看清楚位置。" },
+      drift: { icon: "🪵", label: "被漂流木帶出邊界", subtitle: "漂流木會一直漂，記得趕在被帶出畫面前往前跳。" }
+    },
+    polar: {
+      water: { icon: "🧊", label: "掉進冰冷的海裡", subtitle: "海面只能踩浮冰和船隻，掉下去可是冰冷刺骨！" },
+      drift: { icon: "🧊", label: "被浮冰帶出邊界", subtitle: "浮冰和船會一直漂移，記得趕在被帶出畫面前往前跳。" }
+    },
+    desert: {
+      water: { icon: "🏜️", label: "掉進綠洲水池", subtitle: "綠洲的水面要踩在木頭或石頭上，跳之前先看清楚。" },
+      drift: { icon: "🪵", label: "被漂流物帶出邊界", subtitle: "水面上的東西會一直移動，記得趕在被帶出畫面前往前跳。" }
+    },
+    city: {
+      water: { icon: "🌉", label: "掉進運河裡", subtitle: "運河上要踩在船隻或浮板上，跳之前先看清楚位置。" },
+      drift: { icon: "🚤", label: "被船帶出邊界", subtitle: "船會一直往前開，記得趕在被帶出畫面前往前跳。" }
+    },
+    island: {
+      water: { icon: "🏝️", label: "掉進海裡", subtitle: "海面上要踩獨木舟、香蕉船或石頭，跳之前先看清楚。" },
+      drift: { icon: "🛶", label: "被獨木舟帶出邊界", subtitle: "海上的船會一直漂，記得趕在被帶出畫面前往前跳。" }
+    },
+    japan: {
+      water: { icon: "⛩️", label: "掉進池塘裡", subtitle: "池塘上要踩屋形船、荷葉或石頭，跳之前先看清楚位置。" },
+      drift: { icon: "⛵", label: "被屋形船帶出邊界", subtitle: "屋形船會慢慢漂走，記得趕在被帶出畫面前往前跳。" }
+    },
+    jungle: {
+      water: { icon: "🐊", label: "掉進叢林沼澤", subtitle: "沼澤裡有鱷魚和河馬！只能踩睡蓮葉和石頭。" },
+      drift: { icon: "🍃", label: "被漂流物帶出邊界", subtitle: "河面上的東西會一直漂，記得趕在被帶出畫面前往前跳。" }
+    },
+    jurassic: {
+      water: { icon: "🦕", label: "掉進史前沼澤", subtitle: "沼澤裡只能踩荷葉、石頭和化石，跳之前先看清楚。" },
+      drift: { icon: "🦴", label: "被漂流物帶出邊界", subtitle: "沼澤上的東西會一直漂，記得趕在被帶出畫面前往前跳。" }
+    },
+    volcano: {
+      water: { icon: "🌋", label: "掉進岩漿", subtitle: "岩漿河上只能踩黑曜石，跳之前先看清楚位置。" },
+      drift: { icon: "🌋", label: "被黑曜石帶出邊界", subtitle: "黑曜石會一直漂移，記得趕在被帶出畫面前往前跳。" }
+    },
+    halloween: {
+      water: { icon: "👻", label: "掉進詭異的沼澤", subtitle: "紫色的水裡不知道藏著什麼，只能踩棺材和南瓜！" },
+      drift: { icon: "⚰️", label: "被棺材帶出邊界", subtitle: "棺材會一直漂走，記得趕在被帶出畫面前往前跳。" }
+    },
+    xmas: {
+      water: { icon: "❄️", label: "掉進冰冷的河裡", subtitle: "冰河上要踩雪橇、浮冰或石頭，掉下去會凍僵的！" },
+      drift: { icon: "🛷", label: "被雪橇帶出邊界", subtitle: "雪橇和浮冰會一直滑動，記得趕在被帶出畫面前往前跳。" }
+    }
+  };
   let fxT = 0; // 場景動畫用的時間（毫秒），每次繪製時更新。
   let fxWind = 0.3; // 目前風力（0.3 微風 ～ 1 大風），由天氣系統更新。
 
@@ -970,6 +1017,8 @@
     const deathRow = game.rows.get(Math.round(game.player.z));
     if (deathRow && deathRow.theme === "volcano" && LAVA_END[reason]) {
       info = LAVA_END[reason];
+    } else if (deathRow && THEME_WATER_END[deathRow.theme] && THEME_WATER_END[deathRow.theme][reason]) {
+      info = THEME_WATER_END[deathRow.theme][reason];
     }
     game.splash = reason === "water" || reason === "drift"
       ? { x: game.vis.x, z: game.vis.z, lava: info === LAVA_END[reason], seed: Math.random() * 100 }
