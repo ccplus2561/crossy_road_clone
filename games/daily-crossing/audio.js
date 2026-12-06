@@ -904,10 +904,98 @@
       voice(d, { f0: 720, f1: 400, dur: 0.07, type: "triangle", vol: 0.5, delay: 0.5, attack: 0.002 });
       voice(d, { f0: 380, f1: 140, dur: 0.16, type: "sine", vol: 0.55, delay: 0.62, attack: 0.005, vib: { rate: 22, depth: 25 } });
       voice(d, { f0: 520, f1: 780, dur: 0.1, type: "sine", vol: 0.3, delay: 0.8, attack: 0.005 });
+    },
+
+    // ===== 植物角色音效 =====
+    cactus: d => {
+      // 被刺到的 Q 彈「啵～咿」加幾聲細刺聲
+      voice(d, { f0: 180, f1: 520, dur: 0.22, type: "sine", vol: 0.6, attack: 0.01, vib: { rate: 16, depth: 30 } });
+      [0.28, 0.36, 0.43, 0.52].forEach(t => hiss(d, { f0: 4200, dur: 0.02, type: "highpass", vol: 0.4, delay: t, attack: 0.002 }));
+      voice(d, { f0: 900, f1: 1300, dur: 0.12, type: "triangle", vol: 0.3, delay: 0.55, attack: 0.01 });
+    },
+    mushroom: d => {
+      // 蘑菇冒出來「啵噗」，孢子噗噗飄散
+      voice(d, { f0: 200, f1: 700, dur: 0.1, type: "sine", vol: 0.6, attack: 0.004 });
+      voice(d, { f0: 260, f1: 900, dur: 0.12, type: "sine", vol: 0.55, delay: 0.16, attack: 0.004 });
+      hiss(d, { f0: 1800, f1: 700, dur: 0.3, type: "bandpass", q: 0.8, vol: 0.2, delay: 0.3, attack: 0.04 });
+      [0.5, 0.6, 0.72].forEach((t, i) => voice(d, { f0: 600 + i * 120, f1: 300, dur: 0.06, type: "sine", vol: 0.25, delay: t, attack: 0.003 }));
+    },
+    sakura: d => {
+      // 微風吹落花瓣，加上古箏般的五聲音階輕撥
+      hiss(d, { f0: 500, f1: 1800, dur: 0.5, type: "bandpass", q: 0.7, vol: 0.18, attack: 0.15 });
+      [659, 784, 988, 1319, 988].forEach((f, i) => {
+        voice(d, { f0: f, dur: 0.3, type: "triangle", vol: 0.34, delay: 0.1 + i * 0.12, attack: 0.003, filter: LP(2600) });
+      });
+    },
+    sunflower: d => {
+      // 葉子沙沙，然後開朗的木琴音階往上
+      hiss(d, { f0: 3000, f1: 2000, dur: 0.18, type: "bandpass", q: 0.8, vol: 0.2, attack: 0.03 });
+      [523, 659, 784, 1047].forEach((f, i) => {
+        voice(d, { f0: f, dur: 0.14, type: "sine", vol: 0.5, delay: 0.15 + i * 0.1, attack: 0.003 });
+        voice(d, { f0: f * 3, dur: 0.05, type: "sine", vol: 0.12, delay: 0.15 + i * 0.1, attack: 0.002 });
+      });
+    },
+    xmastree: d => {
+      // 雪橇鈴鐺 + 《Jingle Bells》開頭「叮叮叮」
+      [0, 0.03, 0.07, 0.11, 0.16].forEach((t, i) => voice(d, { f0: 2600 + (i % 3) * 450, dur: 0.2, type: "triangle", vol: 0.2, delay: t, attack: 0.003 }));
+      [0.3, 0.5, 0.7].forEach(t => {
+        voice(d, { f0: 659, dur: 0.14, type: "triangle", vol: 0.4, delay: t, attack: 0.004 });
+        voice(d, { f0: 3100, dur: 0.12, type: "triangle", vol: 0.14, delay: t, attack: 0.003 });
+      });
+    },
+
+    // ===== 載具角色音效 =====
+    balloon: d => {
+      // 瓦斯噴火「呼～」加氣球橡膠摩擦吱吱聲
+      hiss(d, { f0: 300, f1: 1400, dur: 0.6, type: "bandpass", q: 0.7, vol: 0.5, attack: 0.1 });
+      hiss(d, { f0: 200, f1: 500, dur: 0.6, type: "lowpass", vol: 0.4, attack: 0.1 });
+      voice(d, { f0: 900, f1: 1400, dur: 0.14, type: "sine", vol: 0.25, delay: 0.7, vib: { rate: 40, depth: 80 } });
+      voice(d, { f0: 1300, f1: 800, dur: 0.14, type: "sine", vol: 0.25, delay: 0.86, vib: { rate: 40, depth: 80 } });
+    },
+    bus: d => {
+      // 公車喇叭、氣動煞車洩氣、「叮咚」下車鈴
+      honk(d, [290, 365], 0.4, { vol: 0.26, lp: 1300, attack: 0.025, rel: 0.1 });
+      hiss(d, { f0: 5000, f1: 3000, dur: 0.4, type: "highpass", vol: 0.3, delay: 0.5, attack: 0.02 });
+      voice(d, { f0: 1175, dur: 0.18, type: "triangle", vol: 0.35, delay: 0.95, attack: 0.004 });
+      voice(d, { f0: 880, dur: 0.3, type: "triangle", vol: 0.35, delay: 1.12, attack: 0.004 });
+    },
+    rocket: d => {
+      // 倒數嗶嗶嗶，點火轟隆升空
+      [0, 0.22, 0.44].forEach(t => voice(d, { f0: 1000, dur: 0.1, type: "sine", vol: 0.4, delay: t, attack: 0.004 }));
+      voice(d, { f0: 1500, dur: 0.3, type: "sine", vol: 0.4, delay: 0.66, attack: 0.004 });
+      hiss(d, { f0: 200, f1: 900, dur: 1.2, type: "lowpass", vol: 0.8, delay: 0.7, attack: 0.15 });
+      hiss(d, { f0: 1500, f1: 4000, dur: 1.0, type: "bandpass", q: 0.6, vol: 0.3, delay: 0.8, attack: 0.2 });
+      voice(d, { f0: 60, f1: 120, dur: 1.1, type: "sine", vol: 0.8, delay: 0.7, attack: 0.1 });
+    },
+    submarine: d => {
+      // 聲納「嘟～」迴響兩次 + 氣泡
+      [0, 0.45].forEach((t, i) => {
+        voice(d, { f0: 1250, dur: 0.5 - i * 0.12, type: "sine", vol: 0.5 - i * 0.2, delay: t, attack: 0.01 });
+        voice(d, { f0: 1250, dur: 0.15, type: "sine", vol: 0.12, delay: t + 0.1, attack: 0.01 });
+      });
+      [0.9, 0.99, 1.07].forEach((t, i) => voice(d, { f0: 350 + i * 80, f1: 700 + i * 100, dur: 0.07, type: "sine", vol: 0.4, delay: t, attack: 0.004 }));
+    },
+
+    // ===== 運動角色音效 =====
+    basketball: d => {
+      // 拍球「咚、咚、咚」，投籃進網「唰」
+      [0, 0.2, 0.4].forEach(t => {
+        voice(d, { f0: 170, f1: 70, dur: 0.12, type: "sine", vol: 0.8, delay: t, attack: 0.003 });
+        hiss(d, { f0: 500, dur: 0.05, type: "lowpass", vol: 0.25, delay: t, attack: 0.002 });
+      });
+      hiss(d, { f0: 3500, f1: 6000, dur: 0.25, type: "highpass", vol: 0.35, delay: 0.7, attack: 0.04 });
+      voice(d, { f0: 190, f1: 80, dur: 0.1, type: "sine", vol: 0.6, delay: 0.98, attack: 0.003 });
+    },
+    soccer: d => {
+      // 大腳一踢「碰」、裁判哨音、觀眾歡呼
+      voice(d, { f0: 150, f1: 55, dur: 0.14, type: "sine", vol: 0.85, attack: 0.003 });
+      hiss(d, { f0: 1200, f1: 400, dur: 0.1, type: "bandpass", q: 0.8, vol: 0.35, attack: 0.003 });
+      voice(d, { f0: 2850, dur: 0.22, type: "sine", vol: 0.32, delay: 0.35, attack: 0.01, vib: { rate: 34, depth: 90 } });
+      hiss(d, { f0: 900, f1: 1500, dur: 0.6, type: "bandpass", q: 0.5, vol: 0.28, delay: 0.62, attack: 0.15 });
     }
   };
 
-  // 角色的叫聲／專屬音效（動物叫聲、人物與美食的特色音效）；沒有登記的角色（例如部分載具）則不發聲。volume 0~1。
+  // 角色的叫聲／專屬音效（動物叫聲，以及人物、美食、植物、載具、運動的特色音效）；沒有登記的角色（例如奇幻・科幻類）則不發聲。volume 0~1。
   function critter(id, volume = 1) {
     if (!enabled || !CRITTER[id]) {
       return;

@@ -1,6 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "alien",
-  category: "fantasy",
+  category: "scifi",
   name: "外星小綠",
   emoji: "👽",
   description: "迷路降落地球的好奇訪客。",

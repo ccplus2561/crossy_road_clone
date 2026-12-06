@@ -1,6 +1,6 @@
 window.DailyCrossingCharacters.register({
   id: "mecha",
-  category: "fantasy",
+  category: "scifi",
   name: "機甲戰士",
   emoji: "🦾",
   description: "紅藍配色的巨大機甲，駕駛艙裡坐著小駕駛。",

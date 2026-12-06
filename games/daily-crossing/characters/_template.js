@@ -2,7 +2,7 @@
 // 再到 index.html 的 game.js 之前加上對應的 <script> 即可。
 window.DailyCrossingCharacters.register({
   id: "my-character",          // 唯一識別碼，會存在玩家的本機存檔裡，上線後不要再改
-  category: "animal",          // 圖鑑分類：animal 動物／people 人物／food 美食／plant 植物／vehicle 載具／sports 運動／fantasy 奇幻・科幻（可在 registry.js 新增分類）
+  category: "animal",          // 圖鑑分類：animal 動物／people 人物／food 美食／plant 植物／vehicle 載具／sports 運動／fantasy 奇幻／scifi 科幻（可在 registry.js 新增分類）
   name: "角色名稱",
   emoji: "🐾",                  // 圖鑑與大廳按鈕顯示用；沒有 draw 時，遊戲內也用它當外觀
   description: "一句話介紹這個角色。",
