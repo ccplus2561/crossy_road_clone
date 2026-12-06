@@ -1187,3 +1187,30 @@ body.is-characters #view-characters .page-heading { margin: 4px 0 16px; }
 @keyframes pause-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
 .pause-icon { animation: pause-pulse 1.4s ease-in-out infinite; }
 .mode-card.is-selected .mode-art, .theme-card.is-selected .theme-art { animation: check-pop .4s cubic-bezier(.3, 1.4, .5, 1) both; }
+
+/* ===== 遊戲中：操作列放在頂端列，不佔用遊戲畫面 ===== */
+body.is-playing .topbar .session-toolbar {
+  position: static; flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; gap: 12px;
+  display: flex; justify-content: center; align-items: center; pointer-events: auto;
+}
+body.is-playing .topbar .session-toolbar > * { justify-self: auto; }
+body.is-playing .topbar .session-toolbar .button { min-height: 38px; padding: 0 14px; border-radius: 12px; font-size: 13px; white-space: nowrap; }
+body.is-playing .topbar .session-mode-label,
+body.is-playing .topbar .session-score {
+  min-width: 0; padding: 0 6px; display: flex; flex-direction: row; align-items: center; gap: 8px;
+  background: none; box-shadow: none; backdrop-filter: none; border: 0;
+}
+body.is-playing .topbar .session-mode-label small { display: none; }
+body.is-playing .topbar .session-mode-label > span,
+body.is-playing .topbar .session-score > span { font-size: 12px; }
+body.is-playing .topbar .session-mode-label strong { font-size: 15px; }
+body.is-playing .topbar .session-score strong { font-size: 24px; }
+@media (max-width: 620px) {
+  body.is-playing .topbar { padding: 0 8px; gap: 6px; }
+  body.is-playing .topbar .brand-copy { display: none; }
+  body.is-playing .topbar .session-toolbar { gap: 4px; }
+  body.is-playing .topbar .session-toolbar .button { min-height: 34px; padding: 0 9px; font-size: 12px; }
+  body.is-playing .topbar .session-mode-label { display: none; }
+  body.is-playing .topbar .session-score > span { font-size: 11px; }
+  body.is-playing .topbar .session-score strong { font-size: 20px; }
+}

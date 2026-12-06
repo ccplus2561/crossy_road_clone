@@ -769,6 +769,17 @@
 
     document.body.classList.toggle("is-home", viewName === "home");
     document.body.classList.toggle("is-playing", viewName === "game");
+    // 遊戲中把操作列（離開、模式、步數、暫停）放進頂端列，不遮住遊戲畫面。
+    const toolbar = document.querySelector(".session-toolbar");
+    const topbar = document.querySelector(".topbar");
+    const gameView = $("view-game");
+    if (toolbar && topbar && gameView) {
+      if (viewName === "game" && toolbar.parentNode !== topbar) {
+        topbar.insertBefore(toolbar, topbar.querySelector(".topbar-actions"));
+      } else if (viewName !== "game" && toolbar.parentNode !== gameView) {
+        gameView.insertBefore(toolbar, gameView.firstChild);
+      }
+    }
     document.body.classList.toggle("is-characters", viewName === "characters");
     if (viewName !== "game" && elements.resultOverlay) {
       elements.resultOverlay.hidden = true;
