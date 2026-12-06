@@ -1306,16 +1306,18 @@
     }
 
     if (type === "rail") {
-      // 新幹線：速度非常快，來之前鐵道會閃紅光警示。
+      // 新幹線：速度非常快。先停在畫面外，平交道警示聲響起、鐵道閃紅光後才開進來，開過去後等一陣子再來下一班。
       const direction = randomForRow(z + 131) > 0.5 ? 1 : -1;
       row.cars.push({
-        x: -direction * (14 + randomForRow(z + 137) * 20),
+        x: -direction * TRAIN_PARK,
         direction,
         speed: 4.6 + randomForRow(z + 139) * 0.8,
         color: "#f4f7fa",
         kind: "train",
         len: 6,
-        wrap: 36
+        wrap: 36,
+        state: "wait",
+        timer: 1.5 + randomForRow(z + 137) * 6
       });
     }
 
@@ -1554,6 +1556,8 @@
   const SCROLL_EXTRA_MAX = 0.22;
   const SLOW_LIMIT = 0.5;
   const CAR_WRAP = 16.5;
+  const TRAIN_PARK = 30; // 火車停在畫面外的位置（離中心的格數）
+  const TRAIN_WARN = 1.3; // 警示聲響多久火車才出現（秒）
   const LOG_WRAP = 16;
   const ROW_TOP = { grass: 0.2, sand: 0.2, snow: 0.2, pave: 0.2, garden: 0.2, rail: 0.04, road: 0.04, river: -0.1, water: -0.1 };
   const BASE_Y = -0.6;
@@ -3807,16 +3811,13 @@
       flat(ctx, L, R, top + 0.01, z - 0.27, z - 0.21, "#c4cad0");
       flat(ctx, L, R, top + 0.01, z + 0.21, z + 0.27, "#c4cad0");
       // 列車快來了：整條鐵道閃紅光。
-      const warn = row.cars.some(c => {
-        const p = c.x * c.direction;
-        return p > -22 && p < 10 + c.len * 0.5;
-      });
+      const warn = row.cars.some(c => c.state === "warn" || (c.state === "go" && c.x * c.direction < 10 + c.len * 0.5));
       if (warn) {
         const on = Math.sin(t / 110) > 0;
         flat(ctx, L, R, top + 0.012, z0, z1, on ? "rgba(255,70,60,.42)" : "rgba(255,200,60,.2)");
       }
       row.cars
-        .slice()
+        .filter(car => car.state === "go")
         .sort((a, b) => Math.abs(b.x - view.camX) - Math.abs(a.x - view.camX))
         .forEach(car => drawCar(ctx, car, row, top));
       return;
@@ -5110,9 +5111,34 @@
     return PLATFORM_SOUND[platform.kind] || "wood";
   }
 
+  // 火車：等待 → 警示（平交道聲、紅燈閃爍）→ 開過去 → 再等待。
+  function stepTrain(car, delta) {
+    if (car.state === "wait") {
+      car.timer -= delta;
+      if (car.timer <= 0) {
+        car.state = "warn";
+        car.timer = TRAIN_WARN;
+      }
+    } else if (car.state === "warn") {
+      car.timer -= delta;
+      if (car.timer <= 0) car.state = "go";
+    } else {
+      car.x += car.direction * car.speed * delta;
+      if (car.x * car.direction > TRAIN_PARK) {
+        car.state = "wait";
+        car.timer = 3 + Math.random() * 5;
+        car.x = -car.direction * TRAIN_PARK;
+      }
+    }
+  }
+
   function stepWorld(delta, scrollSpeed) {
     for (const row of game.rows.values()) {
       for (const car of row.cars) {
+        if (car.kind === "train") {
+          stepTrain(car, delta);
+          continue;
+        }
         car.x += car.direction * car.speed * delta;
         const wrap = car.wrap || CAR_WRAP;
         if (car.x > wrap) car.x = -wrap;
@@ -5219,6 +5245,7 @@
     if (state.activeSession && !state.isPaused && game.weather) sound.ambienceSet(game.weather);
     if (state.activeSession && !state.isPaused) sound.ambienceTheme(currentThemeId());
     updateCarWarning();
+    updateCrossingBell();
     drawGameScene(timestamp);
     if (game.running) {
       game.frame = window.requestAnimationFrame(gameLoop);
@@ -5344,6 +5371,28 @@
       }
     }
     sound.warn(sfx, 1 - Math.max(0, pickGap) / 1.6);
+  }
+
+  // 平交道警示聲：火車要來（警示中）到開過去之前，附近的鐵道會一直「叮叮叮」響。
+  function updateCrossingBell() {
+    if (!ambCanPlay()) {
+      return;
+    }
+    const now = performance.now();
+    const base = Math.round(game.player.z);
+    for (let dz = -5; dz <= 7; dz += 1) {
+      const row = game.rows.get(base + dz);
+      if (!row || row.type !== "rail") continue;
+      const near = 1 - Math.abs(row.z - game.vis.z) / 9;
+      if (near < 0.1) continue;
+      for (const car of row.cars) {
+        if (car.kind !== "train") continue;
+        const ringing = car.state === "warn" || (car.state === "go" && car.x * car.direction < 8 + car.len * 0.5);
+        if (!ringing || now - (car._bell || 0) < 950) continue;
+        car._bell = now;
+        sound.crossing(near);
+      }
+    }
   }
 
   // 會動的物件（動物、車輛）：真的靠近玩家才響。
@@ -5502,7 +5551,13 @@
   function demoRoadClear(row, x, from, to, margin) {
     for (const car of row.cars) {
       for (let t = from; t <= to; t += 0.08) {
-        const cx = demoWrap(car.x + car.direction * car.speed * t, car.wrap || CAR_WRAP);
+        let cx;
+        if (car.kind === "train") {
+          const wait = car.state === "wait" ? car.timer + TRAIN_WARN : car.state === "warn" ? car.timer : 0;
+          cx = t < wait ? car.x : car.x + car.direction * car.speed * (t - wait);
+        } else {
+          cx = demoWrap(car.x + car.direction * car.speed * t, car.wrap || CAR_WRAP);
+        }
         if (Math.abs(cx - x) < car.len * 0.39 + margin) {
           return false;
         }

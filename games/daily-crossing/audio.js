@@ -463,6 +463,14 @@
         voice(d, { f0: 140, f1: 70, dur: 0.07, type: "triangle", vol: 0.45, delay: 0.1 + i * 0.13, attack: 0.002 });
       }
     },
+    // 平交道警示聲：兩個音高交替的金屬「叮、叮、叮」。
+    crossing: d => {
+      [1180, 990, 1180].forEach((f, i) => {
+        voice(d, { f0: f, dur: 0.3, type: "sine", vol: 0.8, delay: i * 0.3, attack: 0.002 });
+        voice(d, { f0: f * 2.76, dur: 0.15, type: "sine", vol: 0.28, delay: i * 0.3, attack: 0.002 });
+        voice(d, { f0: f * 4.1, dur: 0.07, type: "sine", vol: 0.12, delay: i * 0.3, attack: 0.002 });
+      });
+    },
     // —— 即將撞上時的警告音（比一般環境音更急促） ——
     carhorn: d => {
       honk(d, [420, 525], 0.34, { vol: 0.3 });
@@ -1330,6 +1338,28 @@
   }
 
   // 即將撞上的警告音：比一般環境音大聲，volume 0~1。
+  // 平交道警示聲（音量隨離鐵道的距離變化）。
+  function crossing(volume = 1) {
+    if (!enabled) {
+      return;
+    }
+    try {
+      const context = getAudioContext();
+      if (!context) {
+        return;
+      }
+      const bus = context.createGain();
+      bus.gain.value = Math.max(0.1, Math.min(1, volume)) * 0.32;
+      bus.connect(context.destination);
+      AMBIENT.crossing(bus);
+      window.setTimeout(() => {
+        try { bus.disconnect(); } catch { /* 已斷開 */ }
+      }, 1500);
+    } catch {
+      // 音訊失敗時不影響遊戲。
+    }
+  }
+
   function warn(kind, volume = 1) {
     if (!enabled || !AMBIENT[kind]) {
       return;
@@ -1634,6 +1664,7 @@
     ambient,
     land,
     warn,
+    crossing,
     critter,
     ambienceStart,
     ambienceStop,
