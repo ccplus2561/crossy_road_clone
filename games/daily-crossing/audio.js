@@ -992,10 +992,100 @@
       hiss(d, { f0: 1200, f1: 400, dur: 0.1, type: "bandpass", q: 0.8, vol: 0.35, attack: 0.003 });
       voice(d, { f0: 2850, dur: 0.22, type: "sine", vol: 0.32, delay: 0.35, attack: 0.01, vib: { rate: 34, depth: 90 } });
       hiss(d, { f0: 900, f1: 1500, dur: 0.6, type: "bandpass", q: 0.5, vol: 0.28, delay: 0.62, attack: 0.15 });
+    },
+
+    // ===== 奇幻角色音效（龍與獨角獸已有叫聲） =====
+    angel: d => {
+      // 天使合唱般的柔和和弦 + 豎琴滑音
+      [523, 659, 784].forEach(f => voice(d, { f0: f, dur: 0.9, type: "sine", vol: 0.26, attack: 0.18, vib: { rate: 5, depth: 4 } }));
+      [1047, 1319, 1568, 2093].forEach((f, i) => voice(d, { f0: f, dur: 0.3, type: "triangle", vol: 0.22, delay: 0.3 + i * 0.09, attack: 0.003 }));
+    },
+    elf: d => {
+      // 森林精靈的輕巧笛聲「嘟嚕嚕～」+ 樹葉沙沙
+      hiss(d, { f0: 3200, f1: 2200, dur: 0.18, type: "bandpass", q: 0.8, vol: 0.15, attack: 0.03 });
+      [784, 988, 1175, 988, 1319].forEach((f, i) => voice(d, { f0: f, dur: 0.14, type: "sine", vol: 0.42, delay: 0.1 + i * 0.11, attack: 0.02, vib: { rate: 8, depth: 8 } }));
+    },
+    ghost: d => {
+      // 幽幽的「嗚～」下滑音，帶顫抖
+      voice(d, { f0: 520, f1: 260, dur: 0.9, type: "sine", vol: 0.5, attack: 0.15, vib: { rate: 6, depth: 24 } });
+      voice(d, { f0: 780, f1: 390, dur: 0.9, type: "sine", vol: 0.18, attack: 0.2, vib: { rate: 6.5, depth: 20 } });
+      hiss(d, { f0: 1500, f1: 600, dur: 0.8, type: "bandpass", q: 1.2, vol: 0.12, attack: 0.2 });
+    },
+    golem: d => {
+      // 石頭巨人沉重的腳步「轟、轟」+ 碎石摩擦
+      [0, 0.4].forEach((t, i) => {
+        voice(d, { f0: 90 - i * 10, f1: 40, dur: 0.3, type: "sine", vol: 0.9, delay: t, attack: 0.004 });
+        hiss(d, { f0: 700, f1: 200, dur: 0.25, type: "lowpass", vol: 0.5, delay: t, attack: 0.004 });
+      });
+      hiss(d, { f0: 2200, f1: 900, dur: 0.3, type: "bandpass", q: 1.2, vol: 0.3, delay: 0.8, attack: 0.03 });
+      voice(d, { f0: 100, f1: 70, dur: 0.5, type: "sawtooth", vol: 0.4, delay: 0.8, filter: LP(260), vib: { rate: 20, depth: 6 } });
+    },
+    mermaid: d => {
+      // 空靈歌聲上行 + 水泡
+      voice(d, { f0: 784, f1: 988, dur: 0.4, type: "sine", vol: 0.4, attack: 0.08, vib: { rate: 6, depth: 14 } });
+      voice(d, { f0: 988, f1: 1319, dur: 0.5, type: "sine", vol: 0.4, delay: 0.38, attack: 0.05, vib: { rate: 6, depth: 14 } });
+      [0.85, 0.94, 1.03].forEach((t, i) => voice(d, { f0: 450 + i * 90, f1: 800 + i * 110, dur: 0.07, type: "sine", vol: 0.35, delay: t, attack: 0.004 }));
+    },
+    pumpkin: d => {
+      // 南瓜燈的陰森笑聲「嘿、嘿、嘿」+ 吱嘎聲
+      [0, 0.17, 0.34].forEach((t, i) => voice(d, { f0: 300 - i * 25, f1: 200 - i * 20, dur: 0.12, type: "sawtooth", vol: 0.45, delay: t, filter: BP(650, 1.4), attack: 0.01 }));
+      voice(d, { f0: 600, f1: 900, dur: 0.3, type: "sawtooth", vol: 0.18, delay: 0.55, filter: BP(1100, 3), vib: { rate: 30, depth: 60 } });
+    },
+    skeleton: d => {
+      // 骨頭喀啦喀啦 + 下巴打顫
+      [0, 0.07, 0.15, 0.21, 0.3, 0.37, 0.43].forEach((t, i) => {
+        voice(d, { f0: 700 + (i % 3) * 220, f1: 380, dur: 0.04, type: "triangle", vol: 0.5, delay: t, attack: 0.001 });
+        hiss(d, { f0: 3200, dur: 0.02, type: "highpass", vol: 0.3, delay: t, attack: 0.001 });
+      });
+      voice(d, { f0: 160, f1: 90, dur: 0.12, type: "sine", vol: 0.5, delay: 0.55, attack: 0.003 });
+    },
+    snowman: d => {
+      // 踩雪「嘎吱嘎吱」+ 小鈴鐺
+      [0, 0.22].forEach(t => {
+        hiss(d, { f0: 3800, f1: 2400, dur: 0.14, type: "bandpass", q: 1.5, vol: 0.45, delay: t, attack: 0.01 });
+        hiss(d, { f0: 1200, f1: 700, dur: 0.1, type: "bandpass", q: 1, vol: 0.2, delay: t + 0.03, attack: 0.01 });
+      });
+      [0.5, 0.58, 0.68].forEach((t, i) => voice(d, { f0: 2400 + (i % 2) * 500, dur: 0.18, type: "triangle", vol: 0.28, delay: t, attack: 0.003 }));
+    },
+    vampire: d => {
+      // 蝙蝠振翅 + 低沉的「呵呵呵」
+      [0, 0.06, 0.12, 0.18].forEach(t => hiss(d, { f0: 500, f1: 250, dur: 0.05, type: "lowpass", vol: 0.4, delay: t, attack: 0.004 }));
+      voice(d, { f0: 150, f1: 120, dur: 0.18, type: "sawtooth", vol: 0.5, delay: 0.3, filter: LP(480), attack: 0.02, vib: { rate: 18, depth: 6 } });
+      voice(d, { f0: 140, f1: 105, dur: 0.18, type: "sawtooth", vol: 0.5, delay: 0.52, filter: LP(450), attack: 0.02, vib: { rate: 18, depth: 6 } });
+      voice(d, { f0: 130, f1: 80, dur: 0.4, type: "sawtooth", vol: 0.5, delay: 0.74, filter: LP(420), attack: 0.02, vib: { rate: 18, depth: 6 } });
+    },
+    zombie: d => {
+      // 殭屍呻吟「呃啊～」+ 拖著腳步的沙沙聲
+      voice(d, { f0: 140, f1: 90, dur: 0.8, type: "sawtooth", vol: 0.6, filter: BP(380, 1.5), attack: 0.1, vib: { rate: 7, depth: 14 } });
+      voice(d, { f0: 280, f1: 180, dur: 0.7, type: "sawtooth", vol: 0.18, filter: BP(700, 2), attack: 0.1, vib: { rate: 7, depth: 20 } });
+      hiss(d, { f0: 700, f1: 300, dur: 0.5, type: "bandpass", q: 0.8, vol: 0.18, delay: 0.55, attack: 0.1 });
+    },
+
+    // ===== 科幻角色音效 =====
+    alien: d => {
+      // 外星語：怪異的滑音加顫音，像飛碟起飛
+      voice(d, { f0: 400, f1: 1500, dur: 0.3, type: "sine", vol: 0.45, attack: 0.02, vib: { rate: 30, depth: 120 } });
+      voice(d, { f0: 1300, f1: 300, dur: 0.35, type: "sine", vol: 0.4, delay: 0.28, attack: 0.02, vib: { rate: 25, depth: 100 } });
+      voice(d, { f0: 600, f1: 2000, dur: 0.25, type: "triangle", vol: 0.3, delay: 0.62, attack: 0.02, vib: { rate: 40, depth: 150 } });
+    },
+    mecha: d => {
+      // 機甲啟動：伺服馬達上升 + 金屬「鏘」+ 能量充飽
+      voice(d, { f0: 90, f1: 420, dur: 0.45, type: "sawtooth", vol: 0.32, filter: LP(1400), attack: 0.05, vib: { rate: 40, depth: 10 } });
+      hiss(d, { f0: 800, f1: 3500, dur: 0.4, type: "bandpass", q: 1, vol: 0.2, attack: 0.1 });
+      [1450, 2200, 3300].forEach((f, i) => voice(d, { f0: f, dur: 0.35 - i * 0.07, type: "triangle", vol: 0.3 - i * 0.05, delay: 0.45, attack: 0.002 }));
+      voice(d, { f0: 120, f1: 60, dur: 0.15, type: "sine", vol: 0.6, delay: 0.45, attack: 0.003 });
+      voice(d, { f0: 700, f1: 1400, dur: 0.2, type: "square", vol: 0.14, delay: 0.85, filter: LP(2200) });
+    },
+    robot: d => {
+      // 機器人嗶嗶啵啵的電子語音
+      [[900, 1400], [1400, 800], [700, 1100], [1100, 1100], [1600, 600]].forEach(([a, b], i) => {
+        voice(d, { f0: a, f1: b, dur: 0.07, type: "square", vol: 0.2, delay: i * 0.1, filter: LP(2400), attack: 0.004 });
+      });
+      voice(d, { f0: 300, f1: 300, dur: 0.12, type: "sawtooth", vol: 0.2, delay: 0.55, filter: BP(900, 3), vib: { rate: 60, depth: 40 } });
     }
   };
 
-  // 角色的叫聲／專屬音效（動物叫聲，以及人物、美食、植物、載具、運動的特色音效）；沒有登記的角色（例如奇幻・科幻類）則不發聲。volume 0~1。
+  // 角色的叫聲／專屬音效（動物叫聲，以及人物、美食、植物、載具、運動、奇幻、科幻的特色音效）；沒有登記的角色則不發聲。volume 0~1。
   function critter(id, volume = 1) {
     if (!enabled || !CRITTER[id]) {
       return;
