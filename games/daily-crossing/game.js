@@ -290,6 +290,16 @@
       subtitle: "畫面會不停往前，記得持續往前跳，不要停太久！"
     }
   };
+  // 撞到的不是一般車子時，結束原因依對象顯示（恐龍、火車、公車……）。
+  const CAR_END = {
+    raptor: { icon: "🦖", label: "被迅猛龍撞到", subtitle: "迅猛龍跑得又快又突然，看準牠經過之後再往前跳。" },
+    trex: { icon: "🦖", label: "被暴龍撞到", subtitle: "暴龍的步伐很大，離牠遠一點再過馬路。" },
+    trike: { icon: "🦕", label: "被三角龍撞到", subtitle: "三角龍雖然慢，但體型很大，別擋在牠前面。" },
+    train: { icon: "🚆", label: "被火車撞到", subtitle: "聽到鳴笛聲就要小心，等火車通過再穿越鐵軌。" },
+    bike: { icon: "🚲", label: "被腳踏車撞到", subtitle: "腳踏車又小又快，跳之前多看一眼兩側。" },
+    bus: { icon: "🚌", label: "被公車撞到", subtitle: "公車又長又大，記得等整輛車通過再往前跳。" },
+    truck: { icon: "🚚", label: "被卡車撞到", subtitle: "卡車車身很長，等整輛車通過再往前跳。" }
+  };
   // 角色資料放在 characters/ 資料夾，由各檔案登記到 window.DailyCrossingCharacters；
   // 萬一資料夾沒載入，至少保留預設的小雞，遊戲才不會壞掉。
   const CHARACTERS = window.DailyCrossingCharacters && window.DailyCrossingCharacters.list.length
@@ -954,6 +964,9 @@
     saveSessionScore();
 
     let info = END_REASONS[reason] || END_REASONS.car;
+    if (reason === "car" && game.hitCar && CAR_END[game.hitCar.kind]) {
+      info = CAR_END[game.hitCar.kind];
+    }
     const deathRow = game.rows.get(Math.round(game.player.z));
     if (deathRow && deathRow.theme === "volcano" && LAVA_END[reason]) {
       info = LAVA_END[reason];
