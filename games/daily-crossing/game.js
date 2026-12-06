@@ -530,6 +530,7 @@
     const enabled = state.settings.sfx && !hub.preferences.mute && hub.preferences.sfx;
     sound.setEnabled(enabled);
     renderAudioControls(enabled);
+    syncMusic();
   }
 
   function initMiniHub() {
@@ -599,6 +600,7 @@
     state.isPaused = true;
     elements.pauseOverlay.hidden = false;
     sound.pause();
+    syncMusic();
   }
 
   window.MiniHubPause = pause;
@@ -887,6 +889,7 @@
     showView("game");
     resetGameBoard();
     sound.start();
+    syncMusic();
   }
 
   function resumeSession() {
@@ -897,6 +900,7 @@
     game.lastFrame = 0;
     elements.pauseOverlay.hidden = true;
     sound.click();
+    syncMusic();
   }
 
   function saveSessionScore() {
@@ -913,6 +917,7 @@
 
     state.activeSession = false;
     state.isPaused = false;
+    syncMusic();
     game.endReason = reason;
     game.over = true;
     game.overAt = timestamp;
@@ -952,6 +957,7 @@
     game.over = false;
     elements.pauseOverlay.hidden = true;
     elements.resultOverlay.hidden = true;
+    syncMusic();
     showView("home");
     showToast("已返回大廳。");
   }
@@ -1349,6 +1355,7 @@
   function resetGameBoard() {
     initBoardState();
     game.running = true;
+    ambReset();
     resizeGameCanvas();
     game.frame = window.requestAnimationFrame(gameLoop);
     $("session-score").textContent = "0";
@@ -2182,6 +2189,7 @@
     const z = row.z + (item.zo || 0);
     const k = item.s;
     const r = item.r;
+    const ping = (kind, vol) => ambDecor(kind, x, z, vol);
     // swayOn 為 true 的樹木、花草會隨風搖晃（以方塊底部高度決定晃動量，樹幹底部不動、樹冠晃最多）。
     let swayOn = false;
     const bx = (dx0, dx1, dy0, dy1, dz0, dz1, color, o) => {
@@ -2196,6 +2204,7 @@
     const lp = (dx, rad, col, a) => addLight(x + dx * k, top + 0.01, z, rad * k, col, a, { pool: true });
     const lr = (dx0, dx1, dy0, dy1, dz, col, a) => addRectLight(x + dx0 * k, x + dx1 * k, top + dy0 * k, top + dy1 * k, z + dz * k, col, a);
     const penguin = (ox, sc) => {
+      ping("penguin", 1);
       bs(ox, sc, -0.12, -0.02, 0, 0.05, -0.2, -0.04, "#f39a43");
       bs(ox, sc, 0.02, 0.12, 0, 0.05, -0.2, -0.04, "#f39a43");
       bs(ox, sc, -0.17, 0.17, 0.05, 0.62, -0.13, 0.13, "#2b3a4d", { top: "#3a4c62", side: "#1f2b3a" });
@@ -2264,7 +2273,7 @@
     } else if (row.theme === "volcano") {
       const BONE = "#efe6d2";
       const list = [
-        () => { // 會噴發的火山
+        () => { ping("volcano", 1); // 會噴發的火山
           bx(-0.95, 0.95, 0, 0.5, -0.95, 0.95, "#4a3f42", { top: "#5a4e52", side: "#2f2729" });
           bx(-0.68, 0.68, 0.5, 1.0, -0.68, 0.68, "#554a4e", { top: "#665a5e", side: "#352d30" });
           bx(-0.44, 0.44, 1.0, 1.4, -0.44, 0.44, "#625659", { top: "#756a6e", side: "#3d3436" });
@@ -2313,7 +2322,7 @@
           bx(-0.55, -0.47, 0.98, 1.4, -0.04, 0.04, "#2b2426");
           bx(0.52, 0.6, 1.13, 1.5, -0.04, 0.04, "#2b2426");
         },
-        () => { // 小岩漿池
+        () => { ping("lava", 0.9); // 小岩漿池
           flat(ctx, x - 0.5 * k, x + 0.5 * k, top + 0.01, z - 0.32 * k, z + 0.32 * k, "#ff6a2a");
           flat(ctx, x - 0.3 * k, x + 0.3 * k, top + 0.012, z - 0.18 * k, z + 0.18 * k, "#ffb347");
           bx(-0.55, 0.55, 0, 0.08, -0.38, -0.32, "#4a3f42");
@@ -2370,7 +2379,7 @@
             bx(-sm + (n - 1) * 0.1, sm + (n - 1) * 0.1, 1.1 + p * 1.2, 1.1 + p * 1.2 + sm * 1.2, -sm, sm, "#8d8480", { top: "#aaa29e", side: "#6e6662" });
           }
         },
-        () => { // 恐龍蛋巢
+        () => { ping("chirp", 0.8); // 恐龍蛋巢
           bx(-0.5, 0.5, 0, 0.12, -0.34, 0.34, "#8a6a3a", { top: "#a8854c", side: "#5e4726" });
           const egg = (ex, ez, h) => {
             bx(ex - 0.13, ex + 0.13, 0.1, 0.1 + h, ez - 0.13, ez + 0.13, "#f3ecd2", { top: "#ffffff", side: "#cfc6a4" });
@@ -2391,6 +2400,7 @@
     } else if (row.theme === "halloween") {
       const STONE = "#9aa0ad";
       const bat = (ox, oy) => {
+      ping("bat", 0.9);
         const f = Math.sin(fxT * 0.02 + ox * 9 + r * 7) * 0.07;
         bx(ox - 0.05, ox + 0.05, oy, oy + 0.07, -0.04, 0.04, "#2b2438");
         bx(ox - 0.22, ox - 0.05, oy + f, oy + 0.05 + f, -0.03, 0.03, "#3d3354");
@@ -2447,7 +2457,7 @@
           bx(-0.4, -0.3, 0.5, 0.64, -0.405, -0.4, "#ffb13a");
           bx(0.3, 0.4, 0.5, 0.64, -0.405, -0.4, "#ffb13a");
         },
-        () => { // 飄浮的幽靈
+        () => { ping("ghost", 1); // 飄浮的幽靈
           const oy = 0.4 + Math.sin(fxT * 0.003 + r * 10) * 0.1;
           bx(-0.25, 0.25, oy, oy + 0.7, -0.2, 0.2, "#f4f1ff", { top: "#ffffff", side: "#cfc8ea" });
           bx(-0.25, -0.1, oy - 0.12, oy, -0.2, 0.2, "#f4f1ff", { side: "#cfc8ea" });
@@ -2576,7 +2586,7 @@
           bx(-0.18, 0.12, 0.85, 1.3, -0.14, 0.14, "#d9f1fa", { top: "#ffffff", side: "#a9d0e2" });
           bx(0.2, 0.45, 0.35, 0.62, -0.2, 0.2, "#b4d9e8", { top: "#e2f6fe" });
         },
-        () => { // 海豹
+        () => { ping("seal", 1); // 海豹
           bx(-0.2, 0.2, 0, 0.26, -0.45, 0.35, "#8d9aa6", { top: "#a6b3bd", side: "#6b7783" });
           bx(-0.14, 0.14, 0.08, 0.36, -0.62, -0.42, "#98a5b0", { top: "#b3bfc8" });
           bx(-0.05, 0.05, 0.2, 0.27, -0.66, -0.62, "#1f2a33");
@@ -2624,7 +2634,7 @@
       const listB = [
         () => spruce(0, 1),
         () => { spruce(-0.3, 0.85); spruce(0.35, 0.6); },
-        () => { // 北極熊
+        () => { ping("bear", 1); // 北極熊
           bx(-0.3, 0.3, 0.2, 0.65, -0.35, 0.45, "#f6f8fa", { top: "#ffffff", side: "#d5dde4" });
           bx(-0.2, 0.2, 0.32, 0.72, -0.65, -0.35, "#f9fbfc", { top: "#ffffff", side: "#d9e1e7" });
           bx(-0.1, 0.1, 0.34, 0.5, -0.78, -0.65, "#eef3f6", { top: "#ffffff" });
@@ -2658,7 +2668,7 @@
           bx(0.1, 0.45, 0, 0.26, -0.15, 0.3, "#cfe9f5", { top: "#f2fcff", side: "#9cc7da" });
           bx(-0.28, 0.06, 0.4, 0.6, -0.16, 0.12, "#d6eef8", { top: "#ffffff" });
         },
-        () => { // 北極狐
+        () => { ping("fox", 0.9); // 北極狐
           bx(-0.14, 0.14, 0.1, 0.32, -0.25, 0.2, "#f3f8fb", { top: "#ffffff", side: "#d3dee5" });
           bx(-0.1, 0.1, 0.18, 0.4, -0.4, -0.25, "#f7fbfd", { top: "#ffffff" });
           bx(-0.1, -0.04, 0.4, 0.5, -0.36, -0.3, "#e3edf3");
@@ -2980,7 +2990,7 @@
           bx(-0.3, 0.3, 0.85, 1.2, -0.28, 0.28, "#e8692f", { top: "#f28a3a", side: "#b8501f" });
           bx(-0.14, 0.14, 1.2, 1.4, -0.14, 0.14, "#f28a3a", { top: "#ffa850" });
         },
-        () => { // 招財貓
+        () => { ping("cat", 0.9); // 招財貓
           bx(-0.3, 0.3, 0, 0.12, -0.25, 0.25, "#8a5a2e", { top: "#b88a58" });
           bx(-0.18, 0.18, 0.12, 0.5, -0.14, 0.14, "#f6f4ee", { top: "#ffffff", side: "#d8d4c8" });
           bx(-0.2, 0.2, 0.5, 0.76, -0.15, 0.15, "#f6f4ee", { top: "#ffffff", side: "#d8d4c8" });
@@ -3039,7 +3049,7 @@
           bx(0.3, 0.42, 0.05, 0.14, 0.15, 0.32, "#86a85a");
           bx(-0.04, 0.04, 0.12, 0.2, 0.35, 0.5, "#86a85a");
         },
-        () => { // 螃蟹
+        () => { ping("crab", 0.7); // 螃蟹
           const c = "#e2503a";
           for (let n = 0; n < 3; n += 1) {
             bx(-0.5, -0.3, 0, 0.1, -0.12 + n * 0.12, -0.06 + n * 0.12, shade(c, 0.75));
@@ -3158,7 +3168,7 @@
           bx(-0.3, -0.24, 0.42, 0.62, -0.04, 0.04, "#8a6a45");
           bx(0.22, 0.28, 0.52, 0.72, -0.04, 0.04, "#8a6a45");
         },
-        () => { // 駱駝
+        () => { ping("camel", 1); // 駱駝
           bx(-0.2, -0.1, 0, 0.45, -0.34, -0.24, "#b98a52");
           bx(0.1, 0.2, 0, 0.45, -0.34, -0.24, "#b98a52");
           bx(-0.2, -0.1, 0, 0.45, 0.3, 0.4, "#b98a52");
@@ -3459,6 +3469,7 @@
     drawBox(ctx, x - 0.11, x + 0.11, top + 0.24, top + 0.27, z - 0.08, z + 0.08, "#ff6a2a", { top: "#ffb347", side: "#d9501a" });
     const cyc = (t / 3000 + seed * 3) % 1;
     if (cyc < 0.4) {
+      ambDecor("volcano", x, z, 0.9);
       const p = cyc / 0.4;
       for (let n = 0; n < 5; n += 1) {
         const ang = n * 1.9 + seed * 7;
@@ -4526,9 +4537,128 @@
     }
 
     updateEdgeWarning();
+    updateAmbient();
+    if (state.activeSession && !state.isPaused) sound.musicTheme(currentThemeId());
     drawGameScene(timestamp);
     if (game.running) {
       game.frame = window.requestAnimationFrame(gameLoop);
+    }
+  }
+
+  // ===== 靠近才會出現的環境音效（動物叫聲、火山噴發、汽車喇叭、火車鳴笛……） =====
+  // 規則：只有玩家靠近、而且每個物件一段時間只響一次；全場最短間隔 1.5 秒，所以不會一直吵。
+  const amb = { seen: new Map(), lastAt: 0 };
+  const AMB_GAP = 1500;
+  const AMB_COOL = 14000;
+  const WALKER_SOUND = {
+    hippo: "hippo", croc: "croc", monkey: "monkey", ghost: "ghost", bat: "bat",
+    reindeer: "bells", compy: "chirp", ptero: "ptero", crab: "crab", dog: "dog"
+  };
+
+  function ambCanPlay() {
+    return Boolean(state.activeSession && !state.isPaused && game.running && !game.over && !game.demoView && game.vis);
+  }
+
+  function ambReset() {
+    amb.seen.clear();
+    amb.lastAt = performance.now() + 1200;
+  }
+
+  function ambTrigger(kind, key, volume) {
+    const now = performance.now();
+    if (now - amb.lastAt < AMB_GAP) {
+      return;
+    }
+    const last = amb.seen.get(key);
+    if (last !== undefined && now - last < AMB_COOL) {
+      return;
+    }
+    amb.lastAt = now;
+    amb.seen.set(key, now);
+    if (amb.seen.size > 300) {
+      for (const [k, t] of amb.seen) {
+        if (now - t > AMB_COOL) amb.seen.delete(k);
+      }
+    }
+    sound.ambient(kind, volume);
+  }
+
+  // 場景裝飾（企鵝、火山、駱駝……）在可玩範圍外側：走到同一排附近就會聽到，越遠越小聲。
+  function ambDecor(kind, x, z, volume = 1) {
+    if (!ambCanPlay()) {
+      return;
+    }
+    const dz = Math.abs(z - game.vis.z);
+    const dx = Math.abs(x - game.vis.x);
+    if (dz > 2.2 || dx > 13) {
+      return;
+    }
+    ambTrigger(kind, kind + ":" + z.toFixed(1) + ":" + x.toFixed(1), volume * (1 - dz / 3.2) * (1 - dx / 26));
+  }
+
+  function carSound(car, theme) {
+    if (car.kind === "train") return "train";
+    if (car.kind === "bike") return "bell";
+    if (car.kind === "raptor" || car.kind === "trex") return "roar";
+    if (car.kind === "trike") return "grunt";
+    if (car._snd === undefined) car._snd = Math.random();
+    if (car.kind === "truck") return car._snd < 0.5 ? "truckhorn" : null;
+    if (car.kind === "bus") return car._snd < 0.6 ? "bushorn" : null;
+    if (car.kind === "sport") return car._snd < 0.5 ? "whoosh" : null;
+    return theme === "city" && car._snd < 0.45 ? "horn" : null;
+  }
+
+  // 會動的物件（動物、車輛）：真的靠近玩家才響。
+  function updateAmbient() {
+    if (!ambCanPlay()) {
+      return;
+    }
+    const px = game.vis.x;
+    const pz = game.vis.z;
+    const base = Math.round(game.player.z);
+    for (let dz = -2; dz <= 3; dz += 1) {
+      const row = game.rows.get(base + dz);
+      if (!row) {
+        continue;
+      }
+      for (const w of row.walkers) {
+        const kind = WALKER_SOUND[w.kind];
+        if (!kind) continue;
+        const dx = Math.abs(w.x - px);
+        const dzw = Math.abs(row.z + w.dz - pz);
+        if (dx < 3.2 && dzw < 2) {
+          ambTrigger(kind, w, 0.9 * (1 - Math.hypot(dx, dzw) / 4.5));
+        }
+      }
+      if (Math.abs(row.z - pz) > 1.1) {
+        continue;
+      }
+      for (const car of row.cars) {
+        const off = car.x - px;
+        const reach = car.kind === "train" ? 7 : 3.4;
+        if (Math.abs(off) > reach || off * car.direction > 0) continue; // 太遠，或已經開過去了
+        const kind = carSound(car, row.theme);
+        if (kind) ambTrigger(kind, car, 0.9 * (1 - Math.abs(off) / (reach + 1.5)));
+      }
+    }
+  }
+
+  // ===== 背景音樂：只在遊戲進行中播放，暫停／結束／切到背景就停 =====
+  function musicAllowed() {
+    return state.settings.sfx && !hub.preferences.mute && (!hub.enabled || hub.preferences.music);
+  }
+
+  function currentThemeId() {
+    const row = game.rows && game.rows.get(Math.round(game.player ? game.player.z : 0));
+    return row ? row.theme : state.sessionTheme;
+  }
+
+  function syncMusic() {
+    const playing = state.activeSession && !state.isPaused && !document.hidden && musicAllowed();
+    if (playing) {
+      sound.musicStart(currentThemeId());
+    } else {
+      sound.musicStop();
     }
   }
 
@@ -4952,6 +5082,7 @@
   }
 
   function handlePageHide() {
+    sound.musicStop();
     stopGameBoard();
     stopLobbyDemo();
     submitScore(state.sessionScore);

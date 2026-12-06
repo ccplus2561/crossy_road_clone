@@ -107,6 +107,346 @@
     playTone(98, 0.3, "sawtooth", 0.04, 0.2);
   }
 
+  // ===== 合成音效工具（全部用 Web Audio 即時合成，不需要任何音檔） =====
+  let noiseBuffer = null;
+
+  function getNoise(context) {
+    if (!noiseBuffer || noiseBuffer.sampleRate !== context.sampleRate) {
+      noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i += 1) {
+        data[i] = Math.random() * 2 - 1;
+      }
+    }
+    return noiseBuffer;
+  }
+
+  // 一個音：f0 → f1 的音高滑動、可選濾波與顫音。
+  function voice(dest, o) {
+    const context = audioContext;
+    const t0 = context.currentTime + (o.delay || 0);
+    const t1 = t0 + o.dur;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    const nodes = [osc, gain];
+    osc.type = o.type || "sine";
+    osc.frequency.setValueAtTime(o.f0, t0);
+    if (o.f1 && o.f1 !== o.f0) {
+      osc.frequency.exponentialRampToValueAtTime(o.f1, t1);
+    }
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(Math.max(o.vol, 0.0002), t0 + (o.attack || 0.015));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t1);
+    if (o.filter) {
+      const filter = context.createBiquadFilter();
+      filter.type = o.filter.type;
+      filter.frequency.value = o.filter.freq;
+      filter.Q.value = o.filter.q || 1;
+      osc.connect(filter);
+      filter.connect(gain);
+      nodes.push(filter);
+    } else {
+      osc.connect(gain);
+    }
+    gain.connect(dest);
+    if (o.vib) {
+      const lfo = context.createOscillator();
+      const lfoGain = context.createGain();
+      lfo.frequency.value = o.vib.rate;
+      lfoGain.gain.value = o.vib.depth;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      lfo.start(t0);
+      lfo.stop(t1 + 0.03);
+      nodes.push(lfo, lfoGain);
+    }
+    osc.start(t0);
+    osc.stop(t1 + 0.03);
+    osc.onended = () => nodes.forEach(node => {
+      try { node.disconnect(); } catch { /* 已斷開 */ }
+    });
+  }
+
+  // 一段噪音（風、嘶聲、爆裂聲）：濾波頻率可從 f0 掃到 f1。
+  function hiss(dest, o) {
+    const context = audioContext;
+    const t0 = context.currentTime + (o.delay || 0);
+    const t1 = t0 + o.dur;
+    const src = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    src.buffer = getNoise(context);
+    src.loop = true;
+    filter.type = o.type || "bandpass";
+    filter.frequency.setValueAtTime(o.f0, t0);
+    if (o.f1 && o.f1 !== o.f0) {
+      filter.frequency.exponentialRampToValueAtTime(o.f1, t1);
+    }
+    filter.Q.value = o.q || 1;
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(Math.max(o.vol, 0.0002), t0 + (o.attack || 0.02));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t1);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    src.start(t0);
+    src.stop(t1 + 0.03);
+    src.onended = () => {
+      [src, filter, gain].forEach(node => {
+        try { node.disconnect(); } catch { /* 已斷開 */ }
+      });
+    };
+  }
+
+  // ===== 靠近物件時才會出現的環境音效 =====
+  // 每個音效都是一個函式 (dest)；dest 是這一次播放專用的音量節點。
+  const LP = (freq, q = 0.7) => ({ type: "lowpass", freq, q });
+  const BP = (freq, q = 2) => ({ type: "bandpass", freq, q });
+  const AMBIENT = {
+    penguin: d => {
+      voice(d, { f0: 560, f1: 430, dur: 0.17, type: "sawtooth", vol: 0.5, filter: BP(1100, 1.5) });
+      voice(d, { f0: 520, f1: 400, dur: 0.2, type: "sawtooth", vol: 0.45, delay: 0.22, filter: BP(1000, 1.5) });
+      voice(d, { f0: 600, f1: 450, dur: 0.14, type: "sawtooth", vol: 0.35, delay: 0.5, filter: BP(1100, 1.5) });
+    },
+    seal: d => {
+      voice(d, { f0: 190, f1: 120, dur: 0.2, type: "sawtooth", vol: 0.6, filter: LP(650) });
+      voice(d, { f0: 175, f1: 110, dur: 0.24, type: "sawtooth", vol: 0.55, delay: 0.27, filter: LP(600) });
+    },
+    bear: d => {
+      voice(d, { f0: 95, f1: 55, dur: 0.85, type: "sawtooth", vol: 0.7, filter: LP(320), vib: { rate: 24, depth: 9 } });
+      hiss(d, { f0: 300, f1: 160, dur: 0.8, type: "lowpass", vol: 0.25 });
+    },
+    fox: d => {
+      voice(d, { f0: 900, f1: 1500, dur: 0.1, type: "triangle", vol: 0.45 });
+      voice(d, { f0: 1000, f1: 1700, dur: 0.12, type: "triangle", vol: 0.4, delay: 0.16 });
+    },
+    camel: d => {
+      voice(d, { f0: 170, f1: 105, dur: 0.7, type: "sawtooth", vol: 0.55, filter: LP(520), vib: { rate: 9, depth: 14 } });
+    },
+    volcano: d => {
+      hiss(d, { f0: 220, f1: 60, dur: 1.4, type: "lowpass", vol: 0.9, attack: 0.08 });
+      voice(d, { f0: 75, f1: 32, dur: 1.1, type: "sine", vol: 0.9, attack: 0.05 });
+      hiss(d, { f0: 3500, f1: 1800, dur: 0.12, type: "highpass", vol: 0.2, delay: 0.15 });
+      hiss(d, { f0: 3000, f1: 1500, dur: 0.1, type: "highpass", vol: 0.16, delay: 0.38 });
+      hiss(d, { f0: 3200, f1: 1600, dur: 0.1, type: "highpass", vol: 0.12, delay: 0.62 });
+    },
+    lava: d => {
+      [0, 0.2, 0.46].forEach((delay, i) => {
+        voice(d, { f0: 170 + i * 40, f1: 380 + i * 60, dur: 0.1, type: "sine", vol: 0.5, delay });
+      });
+    },
+    ghost: d => {
+      voice(d, { f0: 480, f1: 330, dur: 1.1, type: "sine", vol: 0.45, attack: 0.25, vib: { rate: 5, depth: 14 } });
+      voice(d, { f0: 722, f1: 495, dur: 1.1, type: "sine", vol: 0.18, attack: 0.3, vib: { rate: 5.5, depth: 12 } });
+    },
+    bat: d => {
+      [0, 0.09, 0.2].forEach(delay => {
+        voice(d, { f0: 3200, f1: 4600, dur: 0.05, type: "sine", vol: 0.28, delay });
+      });
+    },
+    cat: d => {
+      voice(d, { f0: 620, f1: 900, dur: 0.16, type: "triangle", vol: 0.45, filter: BP(1400, 1.2) });
+      voice(d, { f0: 900, f1: 520, dur: 0.3, type: "triangle", vol: 0.45, delay: 0.15, filter: BP(1200, 1.2) });
+    },
+    crab: d => {
+      [0, 0.09, 0.2, 0.28].forEach(delay => {
+        hiss(d, { f0: 3800, dur: 0.02, type: "highpass", vol: 0.35, delay, attack: 0.004 });
+      });
+    },
+    hippo: d => {
+      voice(d, { f0: 95, f1: 68, dur: 0.5, type: "sawtooth", vol: 0.65, filter: LP(260), vib: { rate: 14, depth: 6 } });
+      voice(d, { f0: 90, f1: 66, dur: 0.4, type: "sawtooth", vol: 0.55, delay: 0.55, filter: LP(240) });
+    },
+    croc: d => {
+      hiss(d, { f0: 2800, f1: 1800, dur: 0.55, type: "highpass", vol: 0.4, attack: 0.08 });
+      voice(d, { f0: 70, f1: 50, dur: 0.3, type: "sine", vol: 0.6, delay: 0.5 });
+    },
+    monkey: d => {
+      [0, 0.12, 0.3, 0.42].forEach((delay, i) => {
+        voice(d, { f0: i < 2 ? 520 : 700, f1: i < 2 ? 640 : 560, dur: 0.1, type: "triangle", vol: 0.45, delay, filter: BP(900, 1) });
+      });
+    },
+    bells: d => {
+      [0, 0.07, 0.15, 0.24, 0.31].forEach((delay, i) => {
+        voice(d, { f0: 2600 + (i % 3) * 420, dur: 0.16, type: "triangle", vol: 0.3, delay, attack: 0.004 });
+      });
+    },
+    chirp: d => {
+      voice(d, { f0: 1200, f1: 1850, dur: 0.08, type: "sine", vol: 0.45 });
+      voice(d, { f0: 1100, f1: 1700, dur: 0.1, type: "sine", vol: 0.4, delay: 0.14 });
+    },
+    ptero: d => {
+      voice(d, { f0: 1700, f1: 2700, dur: 0.38, type: "sawtooth", vol: 0.4, filter: BP(2300, 2), vib: { rate: 18, depth: 90 } });
+    },
+    roar: d => {
+      voice(d, { f0: 170, f1: 62, dur: 1.0, type: "sawtooth", vol: 0.75, filter: LP(720), vib: { rate: 28, depth: 14 } });
+      hiss(d, { f0: 600, f1: 250, dur: 0.95, type: "bandpass", q: 0.8, vol: 0.4 });
+    },
+    grunt: d => {
+      voice(d, { f0: 120, f1: 80, dur: 0.45, type: "sawtooth", vol: 0.6, filter: LP(300), vib: { rate: 12, depth: 6 } });
+    },
+    dog: d => {
+      voice(d, { f0: 320, f1: 190, dur: 0.11, type: "square", vol: 0.4, filter: LP(950) });
+      voice(d, { f0: 300, f1: 180, dur: 0.12, type: "square", vol: 0.4, delay: 0.2, filter: LP(900) });
+    },
+    horn: d => {
+      voice(d, { f0: 440, dur: 0.24, type: "square", vol: 0.28, filter: LP(1700), attack: 0.01 });
+      voice(d, { f0: 554, dur: 0.24, type: "square", vol: 0.24, filter: LP(1700), attack: 0.01 });
+    },
+    truckhorn: d => {
+      voice(d, { f0: 175, dur: 0.7, type: "sawtooth", vol: 0.38, filter: LP(900), attack: 0.03 });
+      voice(d, { f0: 220, dur: 0.7, type: "sawtooth", vol: 0.32, filter: LP(900), attack: 0.03 });
+    },
+    bushorn: d => {
+      voice(d, { f0: 262, dur: 0.45, type: "sawtooth", vol: 0.34, filter: LP(1100), attack: 0.02 });
+      voice(d, { f0: 330, dur: 0.45, type: "sawtooth", vol: 0.28, filter: LP(1100), attack: 0.02 });
+    },
+    train: d => {
+      [311, 370, 466].forEach(freq => {
+        voice(d, { f0: freq, dur: 1.1, type: "sawtooth", vol: 0.3, filter: LP(1300), attack: 0.05 });
+      });
+      hiss(d, { f0: 180, f1: 120, dur: 1.2, type: "lowpass", vol: 0.5, attack: 0.15 });
+    },
+    bell: d => {
+      voice(d, { f0: 1900, dur: 0.22, type: "triangle", vol: 0.4, attack: 0.004 });
+      voice(d, { f0: 1900, dur: 0.22, type: "triangle", vol: 0.4, delay: 0.17, attack: 0.004 });
+    },
+    whoosh: d => {
+      hiss(d, { f0: 400, f1: 1500, dur: 0.35, type: "bandpass", q: 0.9, vol: 0.5, attack: 0.1 });
+    }
+  };
+
+  // volume 0~1：越靠近越大聲。整體音量刻意壓低，只是氣氛點綴。
+  function ambient(kind, volume = 1) {
+    if (!enabled || !AMBIENT[kind]) {
+      return;
+    }
+    try {
+      const context = getAudioContext();
+      if (!context) {
+        return;
+      }
+      const bus = context.createGain();
+      bus.gain.value = Math.max(0.05, Math.min(1, volume)) * 0.2;
+      bus.connect(context.destination);
+      AMBIENT[kind](bus);
+      window.setTimeout(() => {
+        try { bus.disconnect(); } catch { /* 已斷開 */ }
+      }, 2600);
+    } catch {
+      // 音訊失敗時不影響遊戲。
+    }
+  }
+
+  // ===== 背景音樂（即時合成的輕鬆循環，會依主題換風格） =====
+  const MOODS = {
+    bright: { bpm: 118, root: 60, scale: [0, 2, 4, 7, 9], prog: [0, -3, 5, 7], lead: "triangle", kick: true, hat: true },
+    snow: { bpm: 96, root: 64, scale: [0, 2, 4, 7, 9], prog: [0, -3, 5, 7], lead: "sine", sparkle: true },
+    desert: { bpm: 104, root: 57, scale: [0, 1, 4, 7, 8], prog: [0, 0, 1, 0], lead: "triangle", kick: true },
+    japan: { bpm: 92, root: 62, scale: [0, 2, 3, 7, 8], prog: [0, 0, -2, -5], lead: "triangle" },
+    volcano: { bpm: 100, root: 52, scale: [0, 3, 5, 7, 10], prog: [0, 0, -2, -4], lead: "triangle", kick: true },
+    jurassic: { bpm: 108, root: 55, scale: [0, 2, 5, 7, 9], prog: [0, -2, -5, -2], lead: "triangle", kick: true },
+    halloween: { bpm: 90, root: 57, scale: [0, 3, 7, 8, 11], prog: [0, -4, -2, -1], lead: "sine" }
+  };
+  const THEME_MOOD = {
+    classic: "bright", city: "bright", island: "bright", jungle: "bright",
+    polar: "snow", xmas: "snow", desert: "desert", japan: "japan",
+    volcano: "volcano", jurassic: "jurassic", halloween: "halloween"
+  };
+  const music = { on: false, timer: 0, gain: null, mood: MOODS.bright, step: 0, next: 0, idx: 2 };
+  const midi = note => 440 * Math.pow(2, (note - 69) / 12);
+
+  function scheduleStep(context, t, step) {
+    const m = music.mood;
+    const stepDur = 30 / m.bpm;
+    const bar = Math.floor(step / 8);
+    const pos = step % 8;
+    const chord = m.prog[bar % m.prog.length];
+    const dest = music.gain;
+    if (pos === 0 || pos === 4) {
+      voice(dest, { f0: midi(m.root + chord - 24), dur: stepDur * 3.4, type: "triangle", vol: 0.17, delay: t - context.currentTime, attack: 0.03 });
+      if (m.kick) {
+        voice(dest, { f0: 130, f1: 45, dur: 0.16, type: "sine", vol: 0.2, delay: t - context.currentTime, attack: 0.004 });
+      }
+    }
+    if (m.hat && pos % 2 === 1) {
+      hiss(dest, { f0: 7500, dur: 0.03, type: "highpass", vol: 0.035, delay: t - context.currentTime, attack: 0.004 });
+    }
+    const chance = pos === 0 ? 1 : pos % 2 === 0 ? 0.72 : 0.32;
+    if (Math.random() < chance) {
+      const len = m.scale.length;
+      music.idx = Math.max(0, Math.min(len * 2 - 1, music.idx + Math.floor(Math.random() * 5) - 2));
+      const note = m.root + 12 + m.scale[music.idx % len] + 12 * Math.floor(music.idx / len);
+      voice(dest, { f0: midi(note), dur: stepDur * 1.9, type: m.lead, vol: 0.085, delay: t - context.currentTime, filter: LP(2600), attack: 0.012 });
+    }
+    if (m.sparkle && pos === 3 && Math.random() < 0.3) {
+      voice(dest, { f0: midi(m.root + 24 + m.scale[Math.floor(Math.random() * m.scale.length)]), dur: 0.3, type: "sine", vol: 0.04, delay: t - context.currentTime, attack: 0.005 });
+    }
+  }
+
+  function musicTick() {
+    const context = audioContext;
+    if (!music.on || !context) {
+      return;
+    }
+    const stepDur = 30 / music.mood.bpm;
+    while (music.next < context.currentTime + 0.3) {
+      scheduleStep(context, Math.max(music.next, context.currentTime), music.step);
+      music.next += stepDur;
+      music.step += 1;
+    }
+  }
+
+  function musicTheme(themeId) {
+    music.mood = MOODS[THEME_MOOD[themeId]] || MOODS.bright;
+  }
+
+  function musicStart(themeId) {
+    if (music.on) {
+      musicTheme(themeId);
+      return;
+    }
+    try {
+      const context = getAudioContext();
+      if (!context) {
+        return;
+      }
+      musicTheme(themeId);
+      music.gain = context.createGain();
+      music.gain.gain.setValueAtTime(0.0001, context.currentTime);
+      music.gain.gain.linearRampToValueAtTime(0.55, context.currentTime + 0.9);
+      music.gain.connect(context.destination);
+      music.on = true;
+      music.step = 0;
+      music.idx = 2;
+      music.next = context.currentTime + 0.05;
+      musicTick();
+      music.timer = window.setInterval(musicTick, 100);
+    } catch {
+      music.on = false;
+    }
+  }
+
+  function musicStop() {
+    if (!music.on) {
+      return;
+    }
+    music.on = false;
+    window.clearInterval(music.timer);
+    const gain = music.gain;
+    music.gain = null;
+    try {
+      gain.gain.cancelScheduledValues(audioContext.currentTime);
+      gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), audioContext.currentTime);
+      gain.gain.linearRampToValueAtTime(0.0001, audioContext.currentTime + 0.35);
+    } catch {
+      // 忽略淡出失敗。
+    }
+    window.setTimeout(() => {
+      try { gain.disconnect(); } catch { /* 已斷開 */ }
+    }, 600);
+  }
+
   window.GameAudio = Object.freeze({
     setEnabled,
     click,
@@ -115,6 +455,10 @@
     start,
     pause,
     success,
-    fail
+    fail,
+    ambient,
+    musicStart,
+    musicStop,
+    musicTheme
   });
 })();
