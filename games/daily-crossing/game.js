@@ -4199,6 +4199,14 @@
       if (cfg.flash && canFlash) {
         const ph = ((t / 1000) + (game.themeSeed % 7)) % 11;
         if (a > 0.8 && ph < 0.18) {
+          // 閃電亮起的同時安排雷聲：光先到，雷聲隔一下才傳來。
+          const cycle = Math.floor(((t / 1000) + (game.themeSeed % 7)) / 11);
+          if (game.thunderCycle !== cycle) {
+            game.thunderCycle = cycle;
+            if (state.activeSession && !game.demoView && !game.over) {
+              sound.thunder(0.5 + Math.random() * 1.2, a);
+            }
+          }
           const flicker = ph < 0.06 || ph > 0.1 ? 1 : 0.3;
           ctx.fillStyle = `rgba(${cfg.flash},${0.32 * flicker * (1 - ph / 0.18)})`;
           ctx.fillRect(0, 0, width, height);
@@ -4601,7 +4609,8 @@
 
     updateEdgeWarning();
     updateAmbient();
-    if (state.activeSession && !state.isPaused) sound.musicTheme(currentWeatherKey());
+    if (state.activeSession && !state.isPaused && game.weather) sound.ambienceSet(game.weather);
+    updateCarWarning();
     drawGameScene(timestamp);
     if (game.running) {
       game.frame = window.requestAnimationFrame(gameLoop);
@@ -4671,6 +4680,63 @@
     return theme === "city" && car._snd < 0.45 ? "horn" : null;
   }
 
+  // 即將撞上的警告音：同一排有車朝玩家衝來、再不閃就撞到時，汽車按喇叭、腳踏車按鈴、恐龍吼叫、火車鳴笛。
+  const WARN_SOUND = {
+    car: "carhorn", taxi: "taxihorn", bus: "bushorn", truck: "truckhorn", sport: "sporthorn", bike: "bikebell",
+    raptor: "raptor", trex: "roar", trike: "trikegrunt", train: "train"
+  };
+  const warnState = { lastAt: 0, seen: new Map() };
+
+  function updateCarWarning() {
+    if (!ambCanPlay()) {
+      return;
+    }
+    const row = game.rows.get(Math.round(game.player.z));
+    if (!row || !row.cars || !row.cars.length || Math.abs(row.z - game.vis.z) > 0.6) {
+      return;
+    }
+    const now = performance.now();
+    if (now - warnState.lastAt < 550) {
+      return;
+    }
+    const px = game.vis.x;
+    let pick = null;
+    let pickGap = Infinity;
+    for (const car of row.cars) {
+      const off = car.x - px;
+      if (off * car.direction > 0) continue; // 已經開過去了、或正在遠離
+      const gap = Math.abs(off) - car.len * 0.39; // 離撞上還有多遠
+      // 再 0.6 秒內就會撞上（至少 1.3 格內），就按喇叭。
+      const near = Math.max(1.3, car.speed * 0.6 + (car.kind === "train" ? 1.5 : 0));
+      if (gap > near || gap < -car.len * 0.5) continue;
+      if (gap < pickGap) {
+        pick = car;
+        pickGap = gap;
+      }
+    }
+    if (!pick) {
+      return;
+    }
+    const last = warnState.seen.get(pick);
+    if (last !== undefined && now - last < 3500) {
+      return;
+    }
+    const kind = pick.kind === "car" && pick.taxi ? "taxi" : pick.kind;
+    const sfx = WARN_SOUND[kind];
+    if (!sfx) {
+      return;
+    }
+    warnState.lastAt = now;
+    warnState.seen.set(pick, now);
+    amb.lastAt = now; // 避免同時又響一次一般環境音
+    if (warnState.seen.size > 80) {
+      for (const [car, at] of warnState.seen) {
+        if (now - at > 3500) warnState.seen.delete(car);
+      }
+    }
+    sound.warn(sfx, 1 - Math.max(0, pickGap) / 1.6);
+  }
+
   // 會動的物件（動物、車輛）：真的靠近玩家才響。
   function updateAmbient() {
     if (!ambCanPlay()) {
@@ -4706,14 +4772,9 @@
     }
   }
 
-  // ===== 背景音樂：只在遊戲進行中播放，暫停／結束／切到背景就停 =====
+  // ===== 天氣環境音：只在遊戲進行中播放，暫停／結束／切到背景就停 =====
   function musicAllowed() {
     return state.settings.sfx && !hub.preferences.mute && (!hub.enabled || hub.preferences.music);
-  }
-
-  // 背景音樂跟著天氣走（白天、夜晚、下雨、下雪、起風，以及夜晚的組合）。
-  function currentWeatherKey() {
-    return game.weather && game.weather.key ? game.weather.key : "day";
   }
 
   function currentThemeId() {
@@ -4724,9 +4785,9 @@
   function syncMusic() {
     const playing = state.activeSession && !state.isPaused && !document.hidden && musicAllowed();
     if (playing) {
-      sound.musicStart(currentWeatherKey());
+      sound.ambienceStart(game.weather);
     } else {
-      sound.musicStop();
+      sound.ambienceStop();
     }
   }
 
@@ -5150,7 +5211,7 @@
   }
 
   function handlePageHide() {
-    sound.musicStop();
+    sound.ambienceStop();
     stopGameBoard();
     stopLobbyDemo();
     submitScore(state.sessionScore);

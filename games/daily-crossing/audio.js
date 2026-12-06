@@ -295,6 +295,37 @@
     },
     whoosh: d => {
       hiss(d, { f0: 400, f1: 1500, dur: 0.35, type: "bandpass", q: 0.9, vol: 0.5, attack: 0.1 });
+    },
+    // —— 即將撞上時的警告音（比一般環境音更急促） ——
+    carhorn: d => {
+      voice(d, { f0: 440, dur: 0.2, type: "square", vol: 0.34, filter: LP(1700), attack: 0.008 });
+      voice(d, { f0: 554, dur: 0.2, type: "square", vol: 0.3, filter: LP(1700), attack: 0.008 });
+      voice(d, { f0: 440, dur: 0.28, type: "square", vol: 0.34, filter: LP(1700), delay: 0.24, attack: 0.008 });
+      voice(d, { f0: 554, dur: 0.28, type: "square", vol: 0.3, filter: LP(1700), delay: 0.24, attack: 0.008 });
+    },
+    taxihorn: d => {
+      voice(d, { f0: 660, dur: 0.14, type: "square", vol: 0.3, filter: LP(2000), attack: 0.006 });
+      voice(d, { f0: 660, dur: 0.14, type: "square", vol: 0.3, filter: LP(2000), delay: 0.18, attack: 0.006 });
+    },
+    sporthorn: d => {
+      voice(d, { f0: 740, dur: 0.12, type: "square", vol: 0.3, filter: LP(2300), attack: 0.005 });
+      voice(d, { f0: 932, dur: 0.12, type: "square", vol: 0.26, filter: LP(2300), attack: 0.005 });
+      hiss(d, { f0: 500, f1: 1800, dur: 0.3, type: "bandpass", q: 0.9, vol: 0.4, attack: 0.08 });
+    },
+    bikebell: d => {
+      [0, 0.15, 0.3].forEach(delay => {
+        voice(d, { f0: 2000, dur: 0.18, type: "triangle", vol: 0.42, delay, attack: 0.003 });
+        voice(d, { f0: 3000, dur: 0.12, type: "sine", vol: 0.16, delay, attack: 0.003 });
+      });
+    },
+    raptor: d => {
+      voice(d, { f0: 900, f1: 2200, dur: 0.22, type: "sawtooth", vol: 0.34, filter: BP(1800, 2), vib: { rate: 22, depth: 70 } });
+      voice(d, { f0: 1700, f1: 700, dur: 0.3, type: "sawtooth", vol: 0.3, delay: 0.2, filter: BP(1500, 2), vib: { rate: 20, depth: 60 } });
+      hiss(d, { f0: 1800, f1: 700, dur: 0.4, type: "bandpass", q: 1.2, vol: 0.18, delay: 0.1, attack: 0.05 });
+    },
+    trikegrunt: d => {
+      voice(d, { f0: 150, f1: 70, dur: 0.55, type: "sawtooth", vol: 0.6, filter: LP(380), vib: { rate: 14, depth: 8 } });
+      voice(d, { f0: 135, f1: 62, dur: 0.5, type: "sawtooth", vol: 0.55, delay: 0.5, filter: LP(340), vib: { rate: 14, depth: 8 } });
     }
   };
 
@@ -320,98 +351,235 @@
     }
   }
 
-  // ===== 背景音樂（即時合成的輕鬆循環，依「天氣」換風格；不再依主題） =====
-  // calm：旋律出現機率倍率（越小越稀疏）；bed：持續的環境底噪（雨聲／風聲）；drip：雨滴般的高音點綴。
-  const MOODS = {
-    day: { bpm: 118, root: 60, scale: [0, 2, 4, 7, 9], prog: [0, -3, 5, 7], lead: "triangle", kick: true, hat: true },
-    night: { bpm: 76, root: 57, scale: [0, 3, 5, 7, 10], prog: [0, -4, -2, -5], lead: "sine", sparkle: true, calm: 0.6 },
-    rain: { bpm: 84, root: 62, scale: [0, 2, 4, 7, 9], prog: [0, -3, -5, -2], lead: "sine", bed: "rain", drip: true, calm: 0.7 },
-    snow: { bpm: 96, root: 64, scale: [0, 2, 4, 7, 9], prog: [0, -3, 5, 7], lead: "sine", sparkle: true, calm: 0.85 },
-    wind: { bpm: 100, root: 60, scale: [0, 2, 4, 6, 9], prog: [0, 2, -3, -5], lead: "triangle", bed: "wind", calm: 0.85 },
-    nightRain: { bpm: 70, root: 57, scale: [0, 3, 5, 7, 10], prog: [0, -4, -2, -5], lead: "sine", bed: "rain", drip: true, calm: 0.5 },
-    nightSnow: { bpm: 72, root: 60, scale: [0, 2, 4, 7, 9], prog: [0, -3, -5, -2], lead: "sine", sparkle: true, calm: 0.55 },
-    nightWind: { bpm: 78, root: 55, scale: [0, 3, 5, 7, 10], prog: [0, -2, -4, -5], lead: "triangle", bed: "wind", calm: 0.55 }
-  };
-  const music = { on: false, timer: 0, gain: null, mood: MOODS.day, key: "day", step: 0, next: 0, idx: 2 };
-  const midi = note => 440 * Math.pow(2, (note - 69) / 12);
+  // ===== 天氣環境音（取代背景音樂）：日間鳥鳴、深夜蟲鳴與貓頭鷹、下雨與雷聲、下雪的寂靜、起風的呼嘯 =====
+  // 全部用 Web Audio 即時合成。持續的聲音（風、雨）是一直在跑的噪音層，音量隨天氣漸變；
+  // 鳥叫、蟲鳴、雷聲則是依天氣隨機排程的單次音效。
+  const ambience = { on: false, timer: 0, master: null, layers: null, target: { night: 0, rain: 0, snow: 0, wind: 0.3 }, lv: {}, nextEvent: {}, tickAt: 0 };
+  const clamp01 = v => Math.max(0, Math.min(1, v));
 
-  function scheduleStep(context, t, step) {
-    const m = music.mood;
-    const stepDur = 30 / m.bpm;
-    const bar = Math.floor(step / 8);
-    const pos = step % 8;
-    const chord = m.prog[bar % m.prog.length];
-    const dest = music.gain;
-    if (pos === 0 || pos === 4) {
-      voice(dest, { f0: midi(m.root + chord - 24), dur: stepDur * 3.4, type: "triangle", vol: 0.17, delay: t - context.currentTime, attack: 0.03 });
-      if (m.kick) {
-        voice(dest, { f0: 130, f1: 45, dur: 0.16, type: "sine", vol: 0.2, delay: t - context.currentTime, attack: 0.004 });
-      }
-    }
-    if (m.hat && pos % 2 === 1) {
-      hiss(dest, { f0: 7500, dur: 0.03, type: "highpass", vol: 0.035, delay: t - context.currentTime, attack: 0.004 });
-    }
-    const calm = m.calm || 1;
-    const delay = t - context.currentTime;
-    if (m.bed === "wind" && pos === 0) {
-      hiss(dest, { f0: 350, f1: 1100, dur: stepDur * 7, type: "bandpass", q: 0.8, vol: 0.05, delay, attack: stepDur * 3 });
-    }
-    if (m.bed === "rain" && pos % 2 === 0) {
-      hiss(dest, { f0: 5200, dur: stepDur * 2.4, type: "highpass", vol: 0.03, delay, attack: 0.03 });
-    }
-    if (m.drip && pos % 2 === 1 && Math.random() < 0.45) {
-      voice(dest, { f0: 1700 + Math.random() * 900, f1: 1300, dur: 0.09, type: "sine", vol: 0.035, delay, attack: 0.004 });
-    }
-    const chance = (pos === 0 ? 1 : pos % 2 === 0 ? 0.72 : 0.32) * (pos === 0 ? Math.max(calm, 0.8) : calm);
-    if (Math.random() < chance) {
-      const len = m.scale.length;
-      music.idx = Math.max(0, Math.min(len * 2 - 1, music.idx + Math.floor(Math.random() * 5) - 2));
-      const note = m.root + 12 + m.scale[music.idx % len] + 12 * Math.floor(music.idx / len);
-      voice(dest, { f0: midi(note), dur: stepDur * 1.9, type: m.lead, vol: 0.085, delay: t - context.currentTime, filter: LP(2600), attack: 0.012 });
-    }
-    if (m.sparkle && pos === 3 && Math.random() < 0.3) {
-      voice(dest, { f0: midi(m.root + 24 + m.scale[Math.floor(Math.random() * m.scale.length)]), dur: 0.3, type: "sine", vol: 0.04, delay: t - context.currentTime, attack: 0.005 });
-    }
+  // 由天氣數值（0~1）算出每一層該有多大聲。
+  function ambienceLevels() {
+    const t = ambience.target;
+    const windy = clamp01((t.wind - 0.3) / 0.7);
+    const wet = Math.max(t.rain, t.snow);
+    const day = 1 - t.night;
+    return {
+      breeze: 0.1 + 0.85 * windy + 0.12 * t.rain + 0.12 * t.snow,
+      howl: windy,
+      rain: t.rain,
+      hush: t.snow,
+      birds: day * (1 - wet) * (1 - 0.85 * windy),
+      crickets: t.night * (1 - t.rain) * (1 - t.snow) * (1 - 0.6 * windy),
+      owl: t.night * (1 - t.rain) * (1 - 0.6 * t.snow),
+      rustle: windy * (1 - 0.5 * t.snow),
+      thunder: t.rain
+    };
   }
 
-  function musicTick() {
+  // 風雨是長時間持續的聲音，用 6 秒的噪音循環，聽不出重複感。
+  let longNoise = null;
+  function getLongNoise(context) {
+    if (!longNoise || longNoise.sampleRate !== context.sampleRate) {
+      longNoise = context.createBuffer(1, context.sampleRate * 6, context.sampleRate);
+      const data = longNoise.getChannelData(0);
+      for (let i = 0; i < data.length; i += 1) {
+        data[i] = Math.random() * 2 - 1;
+      }
+    }
+    return longNoise;
+  }
+
+  function makeNoiseLayer(context, dest, type, freq, q) {
+    const src = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    src.buffer = getLongNoise(context);
+    src.loop = true;
+    filter.type = type;
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+    gain.gain.value = 0.0001;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    src.start(0, Math.random() * 5);
+    return { src, filter, gain };
+  }
+
+  function buildAmbience(context, dest) {
+    const layers = {
+      breeze: makeNoiseLayer(context, dest, "lowpass", 520, 0.6),
+      howl: makeNoiseLayer(context, dest, "bandpass", 700, 4),
+      rain: makeNoiseLayer(context, dest, "bandpass", 5200, 0.5),
+      rainLow: makeNoiseLayer(context, dest, "lowpass", 900, 0.5),
+      hush: makeNoiseLayer(context, dest, "lowpass", 260, 0.4)
+    };
+    // 風的陣風：用很慢的振盪器調變風的音量與音高。
+    const lfo = context.createOscillator();
+    const lfoGain = context.createGain();
+    lfo.frequency.value = 0.17;
+    lfoGain.gain.value = 260;
+    lfo.connect(lfoGain);
+    lfoGain.connect(layers.howl.filter.frequency);
+    lfo.start();
+    const lfo2 = context.createOscillator();
+    const lfo2Gain = context.createGain();
+    lfo2.frequency.value = 0.11;
+    lfo2Gain.gain.value = 140;
+    lfo2.connect(lfo2Gain);
+    lfo2Gain.connect(layers.breeze.filter.frequency);
+    lfo2.start();
+    layers.extra = [lfo, lfoGain, lfo2, lfo2Gain];
+    return layers;
+  }
+
+  // 各層音量上限（整體刻意壓低，當作背景）。
+  const LAYER_GAIN = { breeze: 0.1, howl: 0.16, rain: 0.1, rainLow: 0.06, hush: 0.05 };
+
+  function applyAmbience() {
+    if (!ambience.on || !ambience.layers) {
+      return;
+    }
     const context = audioContext;
-    if (!music.on || !context) {
+    const lv = ambienceLevels();
+    ambience.lv = lv;
+    const now = context.currentTime;
+    const set = (layer, value) => layer.gain.gain.setTargetAtTime(Math.max(0.0001, value), now, 0.6);
+    set(ambience.layers.breeze, lv.breeze * LAYER_GAIN.breeze);
+    set(ambience.layers.howl, lv.howl * LAYER_GAIN.howl);
+    set(ambience.layers.rain, lv.rain * LAYER_GAIN.rain);
+    set(ambience.layers.rainLow, lv.rain * LAYER_GAIN.rainLow);
+    set(ambience.layers.hush, lv.hush * LAYER_GAIN.hush);
+  }
+
+  // —— 單次音效（dest 是環境音的總音量節點）——
+  const EVENTS = {
+    // 日間：小鳥啁啾，一次 2~4 聲，音高每次略不同。
+    birds: d => {
+      const base = 1500 + Math.random() * 900;
+      const n = 2 + Math.floor(Math.random() * 3);
+      const kind = Math.random();
+      for (let i = 0; i < n; i += 1) {
+        const up = kind < 0.5;
+        voice(d, { f0: base * (up ? 0.85 : 1.15), f1: base * (up ? 1.25 : 0.8), dur: 0.07 + Math.random() * 0.05, type: "sine", vol: 0.5, delay: i * (0.11 + Math.random() * 0.04), attack: 0.006 });
+      }
+      if (Math.random() < 0.3) {
+        voice(d, { f0: 2400, f1: 3000, dur: 0.05, type: "sine", vol: 0.3, delay: n * 0.13 + 0.12, attack: 0.004 });
+      }
+    },
+    // 深夜：蟲鳴，一串快速的高頻短音。
+    crickets: d => {
+      const f = 4000 + Math.random() * 600;
+      const pulses = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < pulses; i += 1) {
+        voice(d, { f0: f, dur: 0.035, type: "sine", vol: 0.32, delay: i * 0.065, attack: 0.004 });
+        voice(d, { f0: f * 1.5, dur: 0.03, type: "sine", vol: 0.08, delay: i * 0.065, attack: 0.004 });
+      }
+    },
+    // 深夜：遠處的貓頭鷹「呼～呼」。
+    owl: d => {
+      voice(d, { f0: 420, f1: 360, dur: 0.38, type: "sine", vol: 0.55, attack: 0.07, vib: { rate: 5, depth: 6 } });
+      voice(d, { f0: 400, f1: 330, dur: 0.5, type: "sine", vol: 0.5, delay: 0.55, attack: 0.07, vib: { rate: 5, depth: 6 } });
+    },
+    // 樹葉沙沙聲。
+    rustle: d => {
+      hiss(d, { f0: 3200, f1: 5200, dur: 1.1, type: "bandpass", q: 0.7, vol: 0.28, attack: 0.35 });
+      hiss(d, { f0: 2400, f1: 4200, dur: 0.8, type: "bandpass", q: 0.9, vol: 0.2, delay: 0.5, attack: 0.25 });
+    },
+    // 風的呼嘯口哨聲。
+    whistle: d => {
+      voice(d, { f0: 520, f1: 760, dur: 1.6, type: "sine", vol: 0.16, attack: 0.5, vib: { rate: 4, depth: 24 } });
+      voice(d, { f0: 780, f1: 560, dur: 1.4, type: "sine", vol: 0.08, delay: 0.3, attack: 0.5, vib: { rate: 5, depth: 18 } });
+    },
+    // 下雪：遠方極輕的風鈴。
+    chime: d => {
+      const notes = [1568, 1976, 2349, 1760];
+      const n = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i += 1) {
+        voice(d, { f0: notes[Math.floor(Math.random() * notes.length)], dur: 0.9, type: "sine", vol: 0.12, delay: i * 0.28, attack: 0.004 });
+      }
+    },
+    // 遠方的悶雷（隨機）。
+    rumble: d => {
+      hiss(d, { f0: 260, f1: 60, dur: 3.2, type: "lowpass", q: 0.7, vol: 0.5, attack: 0.5 });
+      voice(d, { f0: 58, f1: 32, dur: 2.6, type: "sine", vol: 0.5, attack: 0.4 });
+    },
+    // 閃電後的大雷聲：先一聲爆裂，再接長長的轟隆聲，並帶一次回音。
+    thunder: d => {
+      hiss(d, { f0: 5000, f1: 700, dur: 0.35, type: "highpass", vol: 0.8, attack: 0.004 });
+      hiss(d, { f0: 1400, f1: 90, dur: 1.2, type: "lowpass", q: 0.8, vol: 1, attack: 0.01 });
+      voice(d, { f0: 95, f1: 34, dur: 1.6, type: "sine", vol: 1, attack: 0.02 });
+      hiss(d, { f0: 420, f1: 55, dur: 3.6, type: "lowpass", q: 0.6, vol: 0.75, delay: 0.5, attack: 0.5 });
+      voice(d, { f0: 62, f1: 28, dur: 3.2, type: "sine", vol: 0.75, delay: 0.7, attack: 0.5, vib: { rate: 7, depth: 3 } });
+      hiss(d, { f0: 300, f1: 70, dur: 2.2, type: "lowpass", q: 0.6, vol: 0.4, delay: 2.2, attack: 0.6 });
+    }
+  };
+
+  function playEvent(name, level, ttl = 6000) {
+    const context = audioContext;
+    if (!context || !ambience.master) {
       return;
     }
-    const stepDur = 30 / music.mood.bpm;
-    while (music.next < context.currentTime + 0.3) {
-      scheduleStep(context, Math.max(music.next, context.currentTime), music.step);
-      music.next += stepDur;
-      music.step += 1;
+    try {
+      const bus = context.createGain();
+      bus.gain.value = level;
+      bus.connect(ambience.master);
+      EVENTS[name](bus);
+      window.setTimeout(() => {
+        try { bus.disconnect(); } catch { /* 已斷開 */ }
+      }, ttl);
+    } catch {
+      // 音訊失敗時不影響遊戲。
     }
   }
 
-  // 依天氣切換音樂風格；切換時音量先壓低再慢慢拉回，聽起來像漸變而不是突然換歌。
-  function musicTheme(weatherKey) {
-    const key = MOODS[weatherKey] ? weatherKey : "day";
-    if (music.key === key) {
+  // 每個單次音效的出現間隔（秒）與音量；實際機率由該層目前的音量決定。
+  const EVENT_RULES = [
+    { name: "birds", layer: "birds", gap: [2.5, 6], level: 0.16 },
+    { name: "crickets", layer: "crickets", gap: [0.9, 2.4], level: 0.12 },
+    { name: "owl", layer: "owl", gap: [11, 22], level: 0.14 },
+    { name: "rustle", layer: "rustle", gap: [2.5, 6], level: 0.12 },
+    { name: "whistle", layer: "howl", gap: [7, 15], level: 0.16, need: 0.55 },
+    { name: "chime", layer: "hush", gap: [8, 16], level: 0.14, need: 0.5 },
+    { name: "rumble", layer: "thunder", gap: [18, 40], level: 0.3, need: 0.6, ttl: 7000 }
+  ];
+
+  function ambienceTick() {
+    const context = audioContext;
+    if (!ambience.on || !context) {
       return;
     }
-    music.key = key;
-    music.mood = MOODS[key];
-    if (music.on && music.gain && audioContext) {
-      try {
-        const g = music.gain.gain;
-        const now = audioContext.currentTime;
-        g.cancelScheduledValues(now);
-        g.setValueAtTime(Math.max(g.value, 0.0001), now);
-        g.linearRampToValueAtTime(0.2, now + 0.25);
-        g.linearRampToValueAtTime(0.55, now + 1.6);
-      } catch {
-        // 忽略漸變失敗。
+    applyAmbience();
+    const now = context.currentTime;
+    for (const rule of EVENT_RULES) {
+      const lvl = ambience.lv[rule.layer] || 0;
+      if (lvl < (rule.need || 0.25)) {
+        // 這個天氣不需要這種聲音：把下次時間往後延，等天氣轉過來再重新計時。
+        ambience.nextEvent[rule.name] = now + rule.gap[0] * (0.4 + Math.random() * 0.6);
+        continue;
+      }
+      if (now >= (ambience.nextEvent[rule.name] || 0)) {
+        playEvent(rule.name, rule.level * (0.6 + 0.4 * lvl), rule.ttl);
+        ambience.nextEvent[rule.name] = now + (rule.gap[0] + Math.random() * (rule.gap[1] - rule.gap[0])) / Math.max(0.5, lvl);
       }
     }
   }
 
-  function musicStart(weatherKey) {
-    if (music.on) {
-      musicTheme(weatherKey);
+  // 天氣數值（night / rain / snow / wind，皆 0~1）：每一格畫面都可以呼叫，聲音會自己平順漸變。
+  function ambienceSet(weather) {
+    if (!weather) {
+      return;
+    }
+    const t = ambience.target;
+    t.night = clamp01(weather.night || 0);
+    t.rain = clamp01(weather.rain || 0);
+    t.snow = clamp01(weather.snow || 0);
+    t.wind = clamp01(weather.wind === undefined ? 0.3 : weather.wind);
+  }
+
+  function ambienceStart(weather) {
+    ambienceSet(weather);
+    if (ambience.on) {
       return;
     }
     try {
@@ -419,40 +587,85 @@
       if (!context) {
         return;
       }
-      musicTheme(weatherKey);
-      music.gain = context.createGain();
-      music.gain.gain.setValueAtTime(0.0001, context.currentTime);
-      music.gain.gain.linearRampToValueAtTime(0.55, context.currentTime + 0.9);
-      music.gain.connect(context.destination);
-      music.on = true;
-      music.step = 0;
-      music.idx = 2;
-      music.next = context.currentTime + 0.05;
-      musicTick();
-      music.timer = window.setInterval(musicTick, 100);
+      ambience.master = context.createGain();
+      ambience.master.gain.setValueAtTime(0.0001, context.currentTime);
+      ambience.master.gain.linearRampToValueAtTime(1, context.currentTime + 1.2);
+      ambience.master.connect(context.destination);
+      ambience.layers = buildAmbience(context, ambience.master);
+      ambience.on = true;
+      ambience.nextEvent = {};
+      applyAmbience();
+      ambience.timer = window.setInterval(ambienceTick, 250);
     } catch {
-      music.on = false;
+      ambience.on = false;
     }
   }
 
-  function musicStop() {
-    if (!music.on) {
+  function ambienceStop() {
+    if (!ambience.on) {
       return;
     }
-    music.on = false;
-    window.clearInterval(music.timer);
-    const gain = music.gain;
-    music.gain = null;
+    ambience.on = false;
+    window.clearInterval(ambience.timer);
+    const master = ambience.master;
+    const layers = ambience.layers;
+    ambience.master = null;
+    ambience.layers = null;
     try {
-      gain.gain.cancelScheduledValues(audioContext.currentTime);
-      gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), audioContext.currentTime);
-      gain.gain.linearRampToValueAtTime(0.0001, audioContext.currentTime + 0.35);
+      master.gain.cancelScheduledValues(audioContext.currentTime);
+      master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), audioContext.currentTime);
+      master.gain.linearRampToValueAtTime(0.0001, audioContext.currentTime + 0.4);
     } catch {
       // 忽略淡出失敗。
     }
     window.setTimeout(() => {
-      try { gain.disconnect(); } catch { /* 已斷開 */ }
-    }, 600);
+      try {
+        ["breeze", "howl", "rain", "rainLow", "hush"].forEach(name => {
+          layers[name].src.stop();
+          layers[name].src.disconnect();
+        });
+        layers.extra.forEach(node => {
+          try { if (node.stop) node.stop(); node.disconnect(); } catch { /* 已斷開 */ }
+        });
+        master.disconnect();
+      } catch {
+        // 已斷開。
+      }
+    }, 700);
+  }
+
+  // 閃電亮起時呼叫：光先到、雷聲隔一小段才到（delay 秒）。
+  function thunder(delay = 0.6, level = 1) {
+    if (!enabled || !ambience.on) {
+      return;
+    }
+    window.setTimeout(() => {
+      if (ambience.on) {
+        playEvent("thunder", 0.55 * Math.max(0.3, Math.min(1, level)), 7000);
+      }
+    }, Math.max(0, delay) * 1000);
+  }
+
+  // 即將撞上的警告音：比一般環境音大聲，volume 0~1。
+  function warn(kind, volume = 1) {
+    if (!enabled || !AMBIENT[kind]) {
+      return;
+    }
+    try {
+      const context = getAudioContext();
+      if (!context) {
+        return;
+      }
+      const bus = context.createGain();
+      bus.gain.value = Math.max(0.4, Math.min(1, volume)) * 0.42;
+      bus.connect(context.destination);
+      AMBIENT[kind](bus);
+      window.setTimeout(() => {
+        try { bus.disconnect(); } catch { /* 已斷開 */ }
+      }, 2600);
+    } catch {
+      // 音訊失敗時不影響遊戲。
+    }
   }
 
   // ===== 冒險結束音效：依結束原因播放（撞車、掉水、岩漿、被追上……） =====
@@ -629,8 +842,10 @@
     fail,
     ambient,
     land,
-    musicStart,
-    musicStop,
-    musicTheme
+    warn,
+    ambienceStart,
+    ambienceStop,
+    ambienceSet,
+    thunder
   });
 })();
