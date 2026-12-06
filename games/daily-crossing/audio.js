@@ -753,10 +753,161 @@
       voice(d, { f0: 500, f1: 1100, dur: 0.25, type: "sawtooth", vol: 0.36, filter: BP(1500, 1.5), vib: { rate: 12, depth: 30 } });
       voice(d, { f0: 1100, f1: 520, dur: 0.5, type: "sawtooth", vol: 0.36, delay: 0.22, filter: BP(1400, 1.5), vib: { rate: 14, depth: 30 } });
       hiss(d, { f0: 2500, dur: 0.5, type: "bandpass", q: 0.8, vol: 0.1, delay: 0.1 });
+    },
+
+    // ===== 人物角色音效 =====
+    astronaut: d => {
+      // 無線電「嗶—嗶」加一點靜電雜訊
+      hiss(d, { f0: 2400, dur: 0.1, type: "bandpass", q: 1, vol: 0.2, attack: 0.005 });
+      voice(d, { f0: 1250, dur: 0.09, type: "sine", vol: 0.45, delay: 0.1, attack: 0.004 });
+      voice(d, { f0: 1250, dur: 0.09, type: "sine", vol: 0.45, delay: 0.24, attack: 0.004 });
+      voice(d, { f0: 880, dur: 0.16, type: "sine", vol: 0.4, delay: 0.4, attack: 0.004 });
+      hiss(d, { f0: 3000, dur: 0.14, type: "bandpass", q: 1, vol: 0.18, delay: 0.58, attack: 0.005 });
+    },
+    chef: d => {
+      // 櫃台叮叮鈴 + 煎鍋滋滋聲
+      [0, 0.2].forEach(t => {
+        voice(d, { f0: 2350, dur: 0.35, type: "triangle", vol: 0.4, delay: t, attack: 0.003 });
+        voice(d, { f0: 3520, dur: 0.2, type: "sine", vol: 0.14, delay: t, attack: 0.003 });
+      });
+      hiss(d, { f0: 5000, f1: 3500, dur: 0.5, type: "highpass", vol: 0.25, delay: 0.35, attack: 0.05 });
+    },
+    diver: d => {
+      // 調節器呼吸聲 + 咕嚕咕嚕的氣泡
+      hiss(d, { f0: 1200, f1: 700, dur: 0.3, type: "bandpass", q: 0.9, vol: 0.3, attack: 0.08 });
+      [0.36, 0.46, 0.55, 0.66, 0.74].forEach((t, i) => {
+        voice(d, { f0: 380 + i * 90, f1: 700 + i * 140, dur: 0.07, type: "sine", vol: 0.45, delay: t, attack: 0.004 });
+      });
+    },
+    doctor: d => {
+      // 心電圖監測器「嗶、嗶、嗶」，最後一聲拉長
+      [0, 0.22, 0.44].forEach(t => voice(d, { f0: 1050, dur: 0.1, type: "sine", vol: 0.45, delay: t, attack: 0.004 }));
+      voice(d, { f0: 1050, dur: 0.45, type: "sine", vol: 0.35, delay: 0.7, attack: 0.004 });
+    },
+    farmer: d => {
+      // 鄉村風的「呦呼～」約德爾式拉音
+      voice(d, { f0: 280, f1: 560, dur: 0.18, type: "sawtooth", vol: 0.45, filter: BP(1000, 1.2), attack: 0.03 });
+      voice(d, { f0: 720, f1: 420, dur: 0.14, type: "sawtooth", vol: 0.4, delay: 0.17, filter: BP(1200, 1.2) });
+      voice(d, { f0: 480, f1: 900, dur: 0.3, type: "sawtooth", vol: 0.4, delay: 0.32, filter: BP(1300, 1.2), vib: { rate: 10, depth: 30 } });
+    },
+    firefighter: d => {
+      // 消防車警笛「嗚—嗚」加警鈴
+      voice(d, { f0: 600, f1: 950, dur: 0.38, type: "sawtooth", vol: 0.32, filter: LP(1800), attack: 0.05 });
+      voice(d, { f0: 950, f1: 600, dur: 0.38, type: "sawtooth", vol: 0.32, delay: 0.38, filter: LP(1800), attack: 0.03 });
+      [0.8, 0.96].forEach(t => voice(d, { f0: 1700, dur: 0.14, type: "triangle", vol: 0.35, delay: t, attack: 0.003 }));
+    },
+    king: d => {
+      // 號角小番「噠噠—噠～」
+      honk(d, [392], 0.14, { vol: 0.22, lp: 2200 });
+      honk(d, [392], 0.14, { vol: 0.22, lp: 2200, delay: 0.17 });
+      honk(d, [523], 0.2, { vol: 0.24, lp: 2400, delay: 0.34 });
+      honk(d, [659, 784], 0.55, { vol: 0.22, lp: 2600, delay: 0.56, rel: 0.15 });
+    },
+    knight: d => {
+      // 拔劍鏗鏘 + 盔甲碰撞
+      hiss(d, { f0: 2500, f1: 7000, dur: 0.22, type: "highpass", vol: 0.3, attack: 0.04 });
+      [1850, 2790, 3980].forEach((f, i) => voice(d, { f0: f, dur: 0.5 - i * 0.1, type: "triangle", vol: 0.3 - i * 0.05, delay: 0.2, attack: 0.002 }));
+      voice(d, { f0: 180, f1: 90, dur: 0.1, type: "sine", vol: 0.6, delay: 0.5, attack: 0.003 });
+      hiss(d, { f0: 2200, f1: 1000, dur: 0.08, type: "bandpass", q: 1.5, vol: 0.4, delay: 0.5, attack: 0.002 });
+    },
+    magician: d => {
+      // 魔術閃亮音階 + 咻
+      hiss(d, { f0: 500, f1: 2400, dur: 0.3, type: "bandpass", q: 0.9, vol: 0.28, attack: 0.08 });
+      [1319, 1568, 1976, 2349, 2637, 3136].forEach((f, i) => {
+        voice(d, { f0: f, dur: 0.18, type: "triangle", vol: 0.32, delay: 0.25 + i * 0.07, attack: 0.003 });
+      });
+    },
+    ninja: d => {
+      // 咻咻兩下飛鏢破風，最後釘在木頭上
+      hiss(d, { f0: 3500, f1: 900, dur: 0.16, type: "bandpass", q: 1.1, vol: 0.5, attack: 0.02 });
+      hiss(d, { f0: 3800, f1: 1000, dur: 0.16, type: "bandpass", q: 1.1, vol: 0.5, delay: 0.2, attack: 0.02 });
+      voice(d, { f0: 420, f1: 180, dur: 0.07, type: "triangle", vol: 0.6, delay: 0.38, attack: 0.002 });
+      voice(d, { f0: 2100, f1: 1700, dur: 0.12, type: "sine", vol: 0.18, delay: 0.39, attack: 0.002, vib: { rate: 40, depth: 40 } });
+    },
+    pirate: d => {
+      // 海盜低吼「啊～哈！」
+      voice(d, { f0: 230, f1: 150, dur: 0.55, type: "sawtooth", vol: 0.6, filter: BP(520, 1.2), attack: 0.06, vib: { rate: 22, depth: 10 } });
+      hiss(d, { f0: 500, f1: 250, dur: 0.5, type: "lowpass", vol: 0.18 });
+      voice(d, { f0: 300, f1: 230, dur: 0.18, type: "sawtooth", vol: 0.5, delay: 0.62, filter: BP(700, 1.2), attack: 0.01 });
+    },
+    police: d => {
+      // 哨音「嗶～嗶！」
+      voice(d, { f0: 2750, dur: 0.3, type: "sine", vol: 0.38, attack: 0.01, vib: { rate: 32, depth: 90 } });
+      voice(d, { f0: 2900, dur: 0.4, type: "sine", vol: 0.38, delay: 0.38, attack: 0.01, vib: { rate: 32, depth: 90 } });
+      hiss(d, { f0: 3200, dur: 0.6, type: "bandpass", q: 2, vol: 0.06, attack: 0.02 });
+    },
+    princess: d => {
+      // 叮叮噹噹的魔法鈴音
+      [1568, 1976, 2349, 3136].forEach((f, i) => {
+        voice(d, { f0: f, dur: 0.3, type: "triangle", vol: 0.34, delay: i * 0.1, attack: 0.003 });
+        voice(d, { f0: f * 2, dur: 0.18, type: "sine", vol: 0.1, delay: i * 0.1, attack: 0.003 });
+      });
+    },
+    rockstar: d => {
+      // 電吉他強力和弦 + 銅鈸
+      [82, 123, 165].forEach(f => voice(d, { f0: f * 1.06, f1: f, dur: 0.7, type: "sawtooth", vol: 0.3, filter: LP(1500, 1.2), attack: 0.005 }));
+      voice(d, { f0: 165, dur: 0.7, type: "square", vol: 0.1, filter: LP(1100), attack: 0.005 });
+      hiss(d, { f0: 6500, f1: 5000, dur: 0.7, type: "highpass", vol: 0.28, delay: 0.02, attack: 0.004 });
+    },
+    skater: d => {
+      // 滑板 ollie：板子「叩」一聲、輪子滾動、落地「喀」
+      voice(d, { f0: 260, f1: 110, dur: 0.07, type: "triangle", vol: 0.6, attack: 0.002 });
+      hiss(d, { f0: 600, f1: 1400, dur: 0.3, type: "bandpass", q: 0.8, vol: 0.3, delay: 0.06, attack: 0.05 });
+      voice(d, { f0: 300, f1: 120, dur: 0.08, type: "triangle", vol: 0.65, delay: 0.4, attack: 0.002 });
+      hiss(d, { f0: 1800, f1: 800, dur: 0.06, type: "bandpass", q: 1.2, vol: 0.35, delay: 0.4, attack: 0.002 });
+    },
+    wizard: d => {
+      // 施法：低沉嗡鳴往上爬升，再炸開成閃亮星光
+      voice(d, { f0: 220, f1: 1100, dur: 0.55, type: "sawtooth", vol: 0.28, filter: LP(1600), attack: 0.1, vib: { rate: 14, depth: 25 } });
+      hiss(d, { f0: 600, f1: 3000, dur: 0.5, type: "bandpass", q: 1, vol: 0.2, attack: 0.15 });
+      [2093, 2637, 3136, 3951].forEach((f, i) => voice(d, { f0: f, dur: 0.16, type: "sine", vol: 0.3, delay: 0.55 + i * 0.06, attack: 0.003 }));
+    },
+
+    // ===== 美食角色音效 =====
+    bubbletea: d => {
+      // 吸管「啾～」大口吸，珍珠咕嚕嚕滾進來
+      hiss(d, { f0: 700, f1: 1700, dur: 0.4, type: "bandpass", q: 1.4, vol: 0.4, attack: 0.05 });
+      voice(d, { f0: 500, f1: 900, dur: 0.38, type: "sine", vol: 0.12, attack: 0.05 });
+      [0.45, 0.54, 0.62, 0.73].forEach((t, i) => {
+        voice(d, { f0: 300 + i * 40, f1: 620 + i * 60, dur: 0.06, type: "sine", vol: 0.5, delay: t, attack: 0.003 });
+      });
+    },
+    burger: d => {
+      // 煎肉排滋滋，然後咬下去「喀滋」
+      hiss(d, { f0: 5200, f1: 3800, dur: 0.45, type: "highpass", vol: 0.28, attack: 0.04 });
+      [0.5, 0.64].forEach(t => {
+        hiss(d, { f0: 2400, f1: 900, dur: 0.07, type: "bandpass", q: 1.2, vol: 0.55, delay: t, attack: 0.002 });
+        voice(d, { f0: 190, f1: 100, dur: 0.08, type: "sine", vol: 0.5, delay: t, attack: 0.003 });
+      });
+      voice(d, { f0: 260, f1: 380, dur: 0.18, type: "sine", vol: 0.3, delay: 0.82, attack: 0.02, vib: { rate: 8, depth: 12 } });
+    },
+    icecream: d => {
+      // 冰淇淋車叮叮噹的小旋律
+      [784, 659, 784, 1047].forEach((f, i) => {
+        voice(d, { f0: f, dur: 0.17, type: "triangle", vol: 0.38, delay: i * 0.16, attack: 0.004 });
+        voice(d, { f0: f * 2, dur: 0.1, type: "sine", vol: 0.1, delay: i * 0.16, attack: 0.004 });
+      });
+    },
+    sushi: d => {
+      // 菜刀切魚「叩、叩」，再輕拍一下飯糰
+      [0, 0.17].forEach(t => {
+        voice(d, { f0: 420, f1: 190, dur: 0.07, type: "triangle", vol: 0.6, delay: t, attack: 0.002 });
+        hiss(d, { f0: 2600, f1: 1200, dur: 0.05, type: "bandpass", q: 1.3, vol: 0.4, delay: t, attack: 0.002 });
+      });
+      voice(d, { f0: 300, f1: 140, dur: 0.1, type: "sine", vol: 0.5, delay: 0.42, attack: 0.004 });
+      hiss(d, { f0: 900, dur: 0.08, type: "lowpass", vol: 0.25, delay: 0.42, attack: 0.004 });
+      voice(d, { f0: 1760, dur: 0.3, type: "sine", vol: 0.16, delay: 0.55, attack: 0.003 });
+    },
+    xiaolongbao: d => {
+      // 蒸籠冒煙「嘶～」、掀蓋「喀」、湯汁 Q 彈一下
+      hiss(d, { f0: 2500, f1: 5200, dur: 0.5, type: "highpass", vol: 0.3, attack: 0.1 });
+      voice(d, { f0: 720, f1: 400, dur: 0.07, type: "triangle", vol: 0.5, delay: 0.5, attack: 0.002 });
+      voice(d, { f0: 380, f1: 140, dur: 0.16, type: "sine", vol: 0.55, delay: 0.62, attack: 0.005, vib: { rate: 22, depth: 25 } });
+      voice(d, { f0: 520, f1: 780, dur: 0.1, type: "sine", vol: 0.3, delay: 0.8, attack: 0.005 });
     }
   };
 
-  // 角色的叫聲；不是動物的角色沒有叫聲。volume 0~1。
+  // 角色的叫聲／專屬音效（動物叫聲、人物與美食的特色音效）；沒有登記的角色（例如部分載具）則不發聲。volume 0~1。
   function critter(id, volume = 1) {
     if (!enabled || !CRITTER[id]) {
       return;
