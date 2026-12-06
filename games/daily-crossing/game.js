@@ -1030,7 +1030,10 @@
     $("result-reason-icon").textContent = info.icon;
     $("result-reason").textContent = info.label;
     $("result-subtitle").textContent = info.subtitle;
-    sound.fail(reason, { car: game.hitCar ? game.hitCar.kind : "", lava: info === LAVA_END[reason] });
+    // 先讓角色叫一聲，稍後再接上死亡音效。
+    sound.critter(state.selectedCharacter, 1);
+    const failDetail = { car: game.hitCar ? game.hitCar.kind : "", lava: info === LAVA_END[reason] };
+    window.setTimeout(() => sound.fail(reason, failDetail), 450);
     if (previousBest > 0 && state.sessionScore > previousBest) {
       window.setTimeout(() => sound.record(), 1500);
     }
