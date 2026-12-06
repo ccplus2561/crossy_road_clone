@@ -406,7 +406,11 @@
     width: 0,
     height: 0,
     pixelRatio: 1,
-    snowA: 0
+    snowA: 0,
+    fx: [],
+    shake: 0,
+    fxLast: 0,
+    knockDir: 1
   });
   const mainGame = createGameObject();
   // 大廳示範：電腦自動遊玩目前選擇的冒險主題，畫面與正式遊戲相同。
@@ -932,6 +936,7 @@
     game.endReason = reason;
     game.over = true;
     game.overAt = timestamp;
+    fxGameOver(reason);
     elements.pauseOverlay.hidden = true;
     elements.pauseButton.disabled = true;
     const previousBest = getBestScore();
@@ -946,6 +951,8 @@
       ? { x: game.vis.x, z: game.vis.z, lava: info === LAVA_END[reason], seed: Math.random() * 100 }
       : null;
     $("result-score").textContent = String(state.sessionScore);
+    const newBestEl = $("result-newbest");
+    if (newBestEl) newBestEl.hidden = !(state.sessionScore > previousBest && state.sessionScore > 0);
     $("result-best").textContent = String(getBestScore());
     $("result-reason-icon").textContent = info.icon;
     $("result-reason").textContent = info.label;
@@ -956,9 +963,26 @@
     }
   }
 
+  // 結算分數由 0 快速數到最終步數。
+  function countUpResult(target) {
+    const el = $("result-score");
+    if (!el || target <= 0 || FX_REDUCED) return;
+    const start = performance.now();
+    const dur = Math.min(900, 250 + target * 18);
+    const tick = now => {
+      const k = Math.min(1, (now - start) / dur);
+      el.textContent = String(Math.round(target * (1 - Math.pow(1 - k, 3))));
+      if (k < 1 && !elements.resultOverlay.hidden) window.requestAnimationFrame(tick);
+      else el.textContent = String(target);
+    };
+    el.textContent = "0";
+    window.requestAnimationFrame(tick);
+  }
+
   function showResultDialog() {
     stopGameBoard();
     elements.resultOverlay.hidden = false;
+    countUpResult(state.sessionScore);
     const restart = elements.resultOverlay.querySelector('[data-action="restart-session"]');
     if (restart) {
       restart.focus({ preventScroll: true });
@@ -1360,6 +1384,9 @@
     game.overAt = 0;
     game.splash = null;
     game.hitCar = null;
+    game.fx = [];
+    game.shake = 0;
+    game.fxLast = 0;
     game.themeSeed = Math.floor(Math.random() * 100000);
     game.weather = null;
     game.px = null;
@@ -1426,6 +1453,7 @@
       createGameRow(game.player.z + FAR_ROWS);
       state.sessionScore = Math.max(0, game.player.z);
       $("session-score").textContent = String(state.sessionScore);
+      bumpScore(state.sessionScore);
     }
     game.lastMove = now;
     game.player.hopAt = now;
@@ -3692,6 +3720,9 @@
     }
     poly(ctx, [project(L, top, z0), project(R, top, z0), project(R, BASE_Y, z0), project(L, BASE_Y, z0)], frontC);
     poly(ctx, [project(L, top, z0), project(R, top, z0), project(R, top, z1), project(L, top, z1)], topC);
+    if (row.type === "river" || sea) {
+      drawWaterFx(ctx, row, top, t);
+    }
 
     if (row.type === "rail") {
       for (let x = Math.floor(L / 0.7) * 0.7; x < R; x += 0.7) {
@@ -3941,19 +3972,46 @@
   }
 
   function drawPlayerBody(ctx, t, drown) {
-    const vx = game.vis.x;
+    let vx = game.vis.x;
     const vz = game.vis.z;
     const hopProgress = game.player.hopAt ? Math.min(1, (t - game.player.hopAt) / 190) : 1;
     const hop = hopProgress < 1 ? Math.sin(hopProgress * Math.PI) * 0.55 : 0;
     const sink = (game.player.ridingPlatform ? platformDip(game.player.dipRef) : 0) + drown;
-    const base = game.vis.y + hop - sink;
-    const ground = project(vx, game.vis.y + 0.005 - sink, vz);
+    let base = game.vis.y + hop - sink;
+    // 擠壓與拉伸：空中拉長、落地壓扁再彈回，站著不動時輕輕呼吸；被車撞到會飛出去再壓扁。
+    let sx = 1;
+    let sy = 1;
+    if (game.over && game.endReason === "car") {
+      const a = Math.max(0, (t - game.overAt) / 1000);
+      vx += (game.knockDir || 1) * Math.min(a, 0.6) * 3.2;
+      base += Math.max(0, 4.2 * a - 7 * a * a);
+      if (a > 0.6) {
+        sx = 1.35;
+        sy = 0.35;
+      }
+    } else if (!drown) {
+      const since = game.player.hopAt ? t - game.player.hopAt : 1e9;
+      if (hopProgress < 1) {
+        const k = Math.sin(hopProgress * Math.PI);
+        sy = 1 + 0.2 * k;
+        sx = 1 - 0.1 * k;
+      } else if (since < 390) {
+        const k = (since - 190) / 200;
+        const q = Math.sin(k * TAU) * (1 - k) * 0.22;
+        sy = 1 - q;
+        sx = 1 + q * 0.6;
+      } else if (!game.over) {
+        sy = 1 + 0.02 * Math.sin(t / 320);
+        sx = 1 - 0.01 * Math.sin(t / 320);
+      }
+    }
     const squash = 1 - hop * 0.45;
+    const ground = project(vx, game.vis.y + 0.005 - sink, vz);
 
     if (!drown) {
       ctx.fillStyle = "rgba(37,67,41,.3)";
       ctx.beginPath();
-      ctx.ellipse(ground.x, ground.y, 0.32 * ground.s * squash, 0.26 * ground.s * squash, 0, 0, TAU);
+      ctx.ellipse(ground.x, ground.y, 0.32 * ground.s * squash * sx, 0.26 * ground.s * squash * sx, 0, 0, TAU);
       ctx.fill();
     }
 
@@ -3963,28 +4021,36 @@
       if (character.model && character.model.length && typeof character.draw !== "function") {
         const m = getPlayerModel(character, game.player.facing || 0);
         m.boxes.forEach(b => {
-          drawBox(ctx, vx + b[0] * m.scale, vx + b[3] * m.scale, base + b[1] * m.scale, base + b[4] * m.scale, vz + b[2] * m.scale, vz + b[5] * m.scale, b[6], b[7]);
+          drawBox(ctx, vx + b[0] * m.scale * sx, vx + b[3] * m.scale * sx, base + b[1] * m.scale * sy, base + b[4] * m.scale * sy, vz + b[2] * m.scale * sx, vz + b[5] * m.scale * sx, b[6], b[7]);
         });
         return;
       }
       const p = project(vx, base, vz);
       if (typeof character.draw === "function") {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(sx, sy);
+        ctx.translate(-p.x, -p.y);
         character.draw(ctx, { x: p.x, y: p.y, s: p.s, hop, t });
+        ctx.restore();
         return;
       }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(sx, sy);
       ctx.font = `${Math.round(p.s * 0.95)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#000";
-      ctx.fillText(character.emoji, p.x, p.y);
+      ctx.fillText(character.emoji, 0, 0);
+      ctx.restore();
       return;
     }
 
     const chick = getPlayerModel(CHICK_BODY, game.player.facing || 0);
     chick.boxes.forEach(b => {
-      drawBox(ctx, vx + b[0], vx + b[3], base + b[1], base + b[4], vz + b[2], vz + b[5], b[6], b[7]);
+      drawBox(ctx, vx + b[0] * sx, vx + b[3] * sx, base + b[1] * sy, base + b[4] * sy, vz + b[2] * sx, vz + b[5] * sx, b[6], b[7]);
     });
-    return;
   }
 
   // 天空顏色：跟著角色目前所在的主題慢慢變化（叢林翠綠、火山橘紅、萬聖夜紫、聖誕淡藍）。
@@ -4399,6 +4465,344 @@
     return game.skyCur.map(c => `rgb(${c.map(Math.round).join(",")})`);
   }
 
+  // ===== 動畫特效系統：落地塵土、水花漣漪、撞擊碎片、彩帶、車尾煙、雲朵飛鳥螢火蟲、畫面震動 =====
+  const FX_MAX = 280;
+  const FX_REDUCED = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const FX_SURFACE = { grass: "#bfeaa8", road: "#cfd2d6", rail: "#bdb7ad", pave: "#d9dce0", snow: "#ffffff", sand: "#f5dca2", garden: "#b9dc92", gravel: "#9a8f86", leaves: "#d8a23f", mud: "#8a6c52" };
+  const FX_CONFETTI = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff", "#ff9f43"];
+  const EXHAUST_KINDS = { car: 1, sport: 1, truck: 1, bus: 1 };
+  const fxRand = (a, b) => a + Math.random() * (b - a);
+
+  function fxAdd(q) {
+    const list = game.fx || (game.fx = []);
+    if (FX_REDUCED && q.k !== "text") return;
+    if (list.length >= FX_MAX) list.shift();
+    q.age = -(q.delay || 0);
+    list.push(q);
+  }
+
+  function fxPuff(x, y, z, color, n, spread = 1) {
+    for (let i = 0; i < n; i += 1) {
+      const a = Math.random() * TAU;
+      const sp = fxRand(0.4, 1.2) * spread;
+      fxAdd({ k: "puff", x, y, z, vx: Math.cos(a) * sp, vy: fxRand(0.3, 1), vz: Math.sin(a) * sp * 0.8, g: 1.4, life: fxRand(0.35, 0.6), size: fxRand(0.05, 0.1), grow: 1.5, color, a: 0.85 });
+    }
+  }
+
+  function fxBits(x, y, z, color, n, power = 1, floor = y) {
+    for (let i = 0; i < n; i += 1) {
+      const a = Math.random() * TAU;
+      const sp = fxRand(0.5, 1.6) * power;
+      fxAdd({ k: "bit", x, y, z, vx: Math.cos(a) * sp, vy: fxRand(1.8, 3.6) * power, vz: Math.sin(a) * sp * 0.8, g: 11, life: fxRand(0.45, 0.8), size: fxRand(0.03, 0.06), color, floor, rot: fxRand(-9, 9) });
+    }
+  }
+
+  function fxRing(x, y, z, rgb, r1, delay = 0, life = 0.6) {
+    fxAdd({ k: "ring", x, y, z, r0: 0.12, r1, life, color: rgb, delay });
+  }
+
+  function fxStars(x, y, z, n) {
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * TAU + Math.random() * 0.4;
+      fxAdd({ k: "star", x, y, z, vx: Math.cos(a) * fxRand(1.4, 2.6), vy: fxRand(1.6, 3.4), vz: Math.sin(a) * fxRand(0.8, 1.6), g: 7, life: fxRand(0.55, 0.85), size: fxRand(0.07, 0.12), color: i % 2 ? "#ffd93d" : "#fff3b0", rot: fxRand(-8, 8) });
+    }
+  }
+
+  function fxUpdate(dt) {
+    const list = game.fx;
+    if (!list || !dt) return;
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const q = list[i];
+      q.age += dt;
+      if (q.age >= q.life) { list.splice(i, 1); continue; }
+      if (q.age < 0 || q.vy === undefined) continue;
+      q.vy -= (q.g || 0) * dt;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      q.z += q.vz * dt;
+      if (q.floor !== undefined && q.y < q.floor) {
+        q.y = q.floor;
+        q.vy = 0;
+        q.vx *= 0.5;
+        q.vz *= 0.5;
+        q.g = 0;
+      }
+    }
+  }
+
+  function drawFx(ctx) {
+    const list = game.fx;
+    if (!list || !list.length) return;
+    ctx.save();
+    for (const q of list) {
+      if (q.age < 0) continue;
+      const k = q.age / q.life;
+      const fade = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+      const pt = project(q.x, q.y, q.z);
+      if (q.k === "puff") {
+        ctx.globalAlpha = Math.max(0, (1 - k) * (q.a || 1));
+        ctx.fillStyle = q.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, q.size * (1 + q.grow * k) * pt.s, 0, TAU);
+        ctx.fill();
+      } else if (q.k === "bit") {
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.fillStyle = q.color;
+        const s = q.size * pt.s;
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(q.age * (q.rot || 0));
+        ctx.fillRect(-s, -s, s * 2, s * 2);
+        ctx.restore();
+      } else if (q.k === "confetti") {
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.fillStyle = q.color;
+        const s = q.size * pt.s;
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(q.age * q.rot);
+        ctx.scale(1, Math.abs(Math.cos(q.age * q.rot * 1.3)) * 0.8 + 0.2);
+        ctx.fillRect(-s, -s * 0.55, s * 2, s * 1.1);
+        ctx.restore();
+      } else if (q.k === "star") {
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.fillStyle = q.color;
+        const s = q.size * pt.s * (1 + 0.3 * Math.sin(q.age * 20));
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(q.age * q.rot);
+        ctx.beginPath();
+        for (let j = 0; j < 8; j += 1) {
+          const r = j % 2 ? s * 0.4 : s * 1.3;
+          const a = (j / 8) * TAU;
+          if (j === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (q.k === "ring") {
+        const r = q.r0 + (q.r1 - q.r0) * (1 - Math.pow(1 - k, 2));
+        ctx.strokeStyle = `rgba(${q.color},${0.8 * (1 - k)})`;
+        ctx.lineWidth = Math.max(1, 3 * (1 - k));
+        ctx.beginPath();
+        for (let j = 0; j <= 20; j += 1) {
+          const a = (j / 20) * TAU;
+          const p2 = project(q.x + Math.cos(a) * r, q.y, q.z + Math.sin(a) * r * 0.75);
+          if (j === 0) ctx.moveTo(p2.x, p2.y);
+          else ctx.lineTo(p2.x, p2.y);
+        }
+        ctx.stroke();
+      } else if (q.k === "text") {
+        const pop = k < 0.15 ? k / 0.15 : 1;
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.font = `900 ${Math.round(pt.s * 0.55 * (0.6 + 0.5 * pop))}px "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = Math.max(3, pt.s * 0.1);
+        ctx.strokeStyle = "rgba(60,40,10,.85)";
+        ctx.strokeText(q.text, pt.x, pt.y);
+        ctx.fillStyle = "#ffd93d";
+        ctx.fillText(q.text, pt.x, pt.y);
+      }
+    }
+    ctx.restore();
+  }
+
+  // 起跳與落地：起跳揚起一點灰塵，落地時依腳下材質濺起塵土、碎屑，落在水上則是漣漪與水珠。
+  function fxHopEvents(t) {
+    const p = game.player;
+    if (!p || !p.hopAt) return;
+    if (p.fxHop !== p.hopAt) {
+      p.fxHop = p.hopAt;
+      p.fxLanded = false;
+      const row = game.rows.get(Math.round(game.vis.z));
+      const type = row && row.type;
+      if (type !== "river" && type !== "water") {
+        fxPuff(game.vis.x, (ROW_TOP[type] || 0.2) + 0.03, game.vis.z, FX_SURFACE[stepSurface(row)] || "#cfe9c0", 3, 0.6);
+      }
+    }
+    if (!p.fxLanded && t - p.hopAt >= 190) {
+      p.fxLanded = true;
+      if (game.over) return;
+      const row = game.rows.get(p.z);
+      const type = row && row.type;
+      const x = p.x;
+      const z = p.z;
+      if (type === "river" || type === "water") {
+        const rgb = row.theme === "volcano" ? "255,190,90" : "255,255,255";
+        fxRing(x, ROW_TOP.river + 0.02, z, rgb, 0.8);
+        fxRing(x, ROW_TOP.river + 0.02, z, rgb, 1.15, 0.12, 0.7);
+        fxBits(x, game.vis.y, z, row.theme === "volcano" ? "#ffc15a" : "#d6f1ff", 6, 0.8, ROW_TOP.river);
+      } else {
+        const y = ROW_TOP[type] || 0.2;
+        const col = FX_SURFACE[stepSurface(row)] || "#cfe9c0";
+        fxPuff(x, y + 0.03, z, col, 6, 1);
+        fxBits(x, y + 0.03, z, col, 4, 0.7, y);
+      }
+    }
+  }
+
+  // 結束瞬間：撞車時星星、碎片、煙塵與畫面震動；落水只輕微晃動。
+  function fxGameOver(reason) {
+    const x = game.vis.x;
+    const z = game.vis.z;
+    const y = game.vis.y;
+    if (reason === "car") {
+      game.shake = 1;
+      game.knockDir = game.hitCar ? game.hitCar.direction : 1;
+      fxStars(x, y + 0.5, z, 8);
+      fxBits(x, y + 0.4, z, game.hitCar ? game.hitCar.color : "#f07861", 10, 1.3, y);
+      fxPuff(x, y + 0.2, z, "#8d949b", 7, 1.3);
+    } else if (reason === "water" || reason === "drift") {
+      game.shake = 0.3;
+    } else {
+      game.shake = 0.5;
+    }
+  }
+
+  // 每走 10 步：彩帶噴發加上大大的步數數字。
+  function fxMilestone(score) {
+    const p = game.player;
+    const row = game.rows.get(p.z);
+    const y = (ROW_TOP[row && row.type] || 0.2) + 0.7;
+    const n = score % 50 === 0 ? 60 : 28;
+    for (let i = 0; i < n; i += 1) {
+      const a = Math.random() * TAU;
+      const sp = fxRand(0.6, 2.4);
+      fxAdd({ k: "confetti", x: p.x, y, z: p.z, vx: Math.cos(a) * sp, vy: fxRand(2.2, 5), vz: Math.sin(a) * sp * 0.7, g: 6.5, life: fxRand(0.9, 1.5), size: fxRand(0.04, 0.07), color: FX_CONFETTI[i % FX_CONFETTI.length], rot: fxRand(5, 14) });
+    }
+    fxAdd({ k: "text", text: String(score), x: p.x, y: y + 0.5, z: p.z, vx: 0, vy: 0.9, vz: 0, g: 0, life: 1.1 });
+  }
+
+  function bumpScore(score) {
+    const el = $("session-score");
+    if (!el) return;
+    const milestone = score > 0 && score % 10 === 0;
+    el.classList.remove("is-bump", "is-milestone");
+    void el.offsetWidth;
+    el.classList.add(milestone ? "is-milestone" : "is-bump");
+    if (milestone) fxMilestone(score);
+  }
+
+  // 附近車輛的排氣煙。
+  function fxExhaust(dt) {
+    if (!dt || game.over || FX_REDUCED) return;
+    const pz = game.player.z;
+    for (let z = pz - 2; z <= pz + 9; z += 1) {
+      const row = game.rows.get(z);
+      if (!row || row.type !== "road") continue;
+      for (const car of row.cars) {
+        if (!EXHAUST_KINDS[car.kind] || Math.abs(car.x - view.camX) > 10) continue;
+        car._ex = (car._ex || 0) + dt * (0.6 + car.speed * 0.5);
+        if (car._ex > 0.32) {
+          car._ex = 0;
+          fxAdd({ k: "puff", x: car.x - car.direction * car.len * 0.52, y: ROW_TOP.road + 0.16, z: row.z + fxRand(-0.1, 0.1), vx: -car.direction * 0.3, vy: 0.5, vz: 0, g: -0.3, life: 0.55, size: 0.045, grow: 1.8, color: "#aab0b6", a: 0.4 });
+        }
+      }
+    }
+  }
+
+  // 水面閃光與漂流木、荷葉周圍的水波。
+  function drawWaterFx(ctx, row, top, t) {
+    const z = row.z;
+    const lava = row.theme === "volcano";
+    const glint = lava ? "255,224,150" : "255,255,255";
+    for (let i = 0; i < 5; i += 1) {
+      const r = randomForRow(z * 13 + i * 3.7);
+      const span = 26;
+      const gx = view.camX - span / 2 + ((((r * span + t * 0.0004 * (i % 2 ? 1 : -1) * (1 + r)) % span) + span) % span);
+      const a = 0.5 + 0.5 * Math.sin(t * 0.004 + i * 2 + z);
+      if (a < 0.25) continue;
+      flat(ctx, gx, gx + 0.3 + r * 0.35, top + 0.006, z - 0.12 + r * 0.2, z - 0.09 + r * 0.2, `rgba(${glint},${0.55 * a})`);
+    }
+    ctx.lineWidth = 1.4;
+    for (const platform of row.platforms) {
+      if (Math.abs(platform.x - view.camX) > 14) continue;
+      for (let j = 0; j < 2; j += 1) {
+        const k = (t * 0.0008 + j * 0.5 + z * 0.37) % 1;
+        const rx = platform.width / 2 + 0.1 + k * 0.45;
+        const rz = 0.36 + k * 0.28;
+        ctx.strokeStyle = `rgba(${glint},${0.5 * (1 - k)})`;
+        ctx.beginPath();
+        for (let s = 0; s <= 16; s += 1) {
+          const a = (s / 16) * TAU;
+          const p = project(platform.x + Math.cos(a) * rx, top + 0.008, z + Math.sin(a) * rz);
+          if (s === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 天空的生命：緩緩飄動的雲、飛過的小鳥（萬聖夜是蝙蝠）、夜晚的螢火蟲。
+  const SKY_CLOUDS = [
+    { y: 0.06, s: 1, v: 6, o: 0.1 }, { y: 0.12, s: 0.75, v: 9, o: 0.45 }, { y: 0.04, s: 1.25, v: 4, o: 0.7 },
+    { y: 0.17, s: 0.65, v: 11, o: 0.25 }, { y: 0.09, s: 0.9, v: 7, o: 0.9 }
+  ];
+  function drawSkyLife(ctx, t, width, height) {
+    const w = game.weather;
+    const cover = Math.max(w.rain, w.snow) * 0.6;
+    const cloudA = 0.55 * (1 - w.night * 0.75) * (1 - cover);
+    if (cloudA > 0.02) {
+      ctx.fillStyle = `rgba(255,255,255,${cloudA})`;
+      const span = width + 200;
+      for (const c of SKY_CLOUDS) {
+        const cx = ((((c.o * span + (t / 1000) * c.v * (1 + fxWind) - game.camX * 4) % span) + span) % span) - 100;
+        const cy = height * c.y;
+        const u = c.s;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 12 * u, 0, TAU);
+        ctx.arc(cx + 14 * u, cy - 5 * u, 16 * u, 0, TAU);
+        ctx.arc(cx + 31 * u, cy, 11 * u, 0, TAU);
+        ctx.fill();
+      }
+    }
+    const row = game.rows.get(Math.round(game.vis.z));
+    const spooky = row && row.theme === "halloween";
+    const birdA = (spooky ? 1 : 1 - w.night) * (1 - cover) * (w.rain > 0.2 ? 0 : 1);
+    if (birdA > 0.05 && !FX_REDUCED) {
+      ctx.save();
+      ctx.globalAlpha = birdA * 0.8;
+      ctx.strokeStyle = spooky ? "#2a1f3f" : "#55616c";
+      ctx.lineWidth = spooky ? 2.4 : 1.7;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (let i = 0; i < 3; i += 1) {
+        const u = (((t * 0.000018 * (1 + i * 0.35) + i * 0.37) % 1.3) + 1.3) % 1.3;
+        const bx = (u - 0.15) * width;
+        const by = height * (0.14 + i * 0.045) + Math.sin(t * 0.0007 + i * 2) * 8;
+        const f = Math.sin(t * (spooky ? 0.016 : 0.011) + i * 2.1);
+        const sz = (spooky ? 9 : 7) * (1 - i * 0.12);
+        ctx.beginPath();
+        ctx.moveTo(bx - sz, by - sz * 0.55 * f);
+        ctx.quadraticCurveTo(bx - sz * 0.4, by - sz * 0.5 * f - 2, bx, by);
+        ctx.quadraticCurveTo(bx + sz * 0.4, by - sz * 0.5 * f - 2, bx + sz, by - sz * 0.55 * f);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (w.night > 0.25 && cover < 0.3 && !FX_REDUCED) {
+      ctx.save();
+      for (let i = 0; i < 16; i += 1) {
+        const fx = width * (randomForRow(i * 3.3 + 1) + 0.04 * Math.sin(t * 0.0006 + i * 1.7));
+        const fy = height * (0.5 + 0.45 * randomForRow(i * 5.1 + 2)) + Math.sin(t * 0.0009 + i * 2.3) * 10;
+        const a = w.night * (1 - cover) * Math.pow(0.5 + 0.5 * Math.sin(t * 0.003 + i * 5), 2);
+        ctx.fillStyle = `rgba(255,240,150,${0.22 * a})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 5.5, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,250,200,${0.9 * a})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.8, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawGameScene(timestamp) {
     if (!gameContext || !game.width || !game.height) {
       return;
@@ -4424,15 +4828,18 @@
     ctx.fillRect(0, 0, width, height);
 
     drawNightSky(ctx, timestamp, width, height);
-    ctx.fillStyle = "rgba(255,255,255,.55)";
-    for (const cloud of [{ x: 0.18, y: 0.1 }, { x: 0.52, y: 0.06 }]) {
-      const cx = width * cloud.x;
-      const cy = height * cloud.y;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 12, 0, TAU);
-      ctx.arc(cx + 14, cy - 5, 16, 0, TAU);
-      ctx.arc(cx + 31, cy, 11, 0, TAU);
-      ctx.fill();
+    drawSkyLife(ctx, timestamp, width, height);
+
+    const fxDt = game.fxLast ? Math.min(0.05, Math.max(0, (timestamp - game.fxLast) / 1000)) : 0;
+    game.fxLast = timestamp;
+    fxHopEvents(timestamp);
+    fxExhaust(fxDt);
+    fxUpdate(fxDt);
+    game.shake = Math.max(0, (game.shake || 0) - fxDt * 2.6);
+    ctx.save();
+    if (game.shake > 0 && !FX_REDUCED) {
+      const amp = 9 * game.shake * game.shake;
+      ctx.translate(Math.sin(timestamp * 0.11) * amp, Math.cos(timestamp * 0.137) * amp * 0.7);
     }
 
     nightLights.length = 0;
@@ -4451,16 +4858,18 @@
       drawPlayer(ctx, timestamp);
     }
 
+    drawFx(ctx);
     drawNightTint(ctx, width, height);
     drawNightLights(ctx);
     drawPrecip(ctx, timestamp, width, height);
     drawWindLeaves(ctx, timestamp, width, height);
+    ctx.restore();
 
     const danger = Math.max(0, Math.min(1, (game.scroll - game.player.z + 0.2) / 0.7));
     if (danger > 0) {
       const warn = ctx.createLinearGradient(0, height * 0.72, 0, height);
       warn.addColorStop(0, "rgba(230,60,60,0)");
-      warn.addColorStop(1, `rgba(230,60,60,${0.45 * danger})`);
+      warn.addColorStop(1, `rgba(230,60,60,${0.45 * danger * (0.8 + 0.2 * Math.sin(timestamp / 90))})`);
       ctx.fillStyle = warn;
       ctx.fillRect(0, height * 0.72, width, height * 0.28);
     }
@@ -4476,7 +4885,7 @@
     ctx.fillStyle = fog;
     ctx.fillRect(0, fogStart, width, fogEnd - fogStart);
     if (fogStart > 0) {
-      ctx.fillStyle = sky;
+      ctx.fillStyle = ctx.__sky;
       ctx.fillRect(0, 0, width, fogStart);
     }
     drawGameOverEffect(ctx, timestamp, width, height);
@@ -5128,6 +5537,7 @@
       demoGame.endReason = result.carHit ? "car" : result.drifted ? "drift" : "water";
       demoGame.over = true;
       demoGame.overAt = ts;
+      fxGameOver(demoGame.endReason);
       const deathRow = demoGame.rows.get(Math.round(demoGame.player.z));
       demoGame.splash = result.carHit ? null : { x: demoGame.vis.x, z: demoGame.vis.z, lava: Boolean(deathRow && deathRow.theme === "volcano"), seed: Math.random() * 100 };
       return;
