@@ -432,6 +432,37 @@
     kid: d => {
       [0, 0.1, 0.2, 0.3].forEach((t, i) => voice(d, { f0: 750 + (i % 2) * 100, f1: 600, dur: 0.07, type: "triangle", vol: 0.4, delay: t, filter: BP(1300, 1.5), attack: 0.008 }));
     },
+    wolf: d => {
+      voice(d, { f0: 330, f1: 620, dur: 0.7, type: "sine", vol: 0.45, attack: 0.25, vib: { rate: 5, depth: 8 } });
+      voice(d, { f0: 620, f1: 560, dur: 0.5, type: "sine", vol: 0.45, delay: 0.7, attack: 0.02, vib: { rate: 5, depth: 10 } });
+      voice(d, { f0: 560, f1: 300, dur: 0.9, type: "sine", vol: 0.4, delay: 1.2, attack: 0.02, vib: { rate: 5, depth: 12 } });
+      voice(d, { f0: 1240, f1: 1120, dur: 0.5, type: "sine", vol: 0.1, delay: 0.7, attack: 0.02 });
+    },
+    siren: d => {
+      voice(d, { f0: 700, f1: 1000, dur: 0.5, type: "sine", vol: 0.4, attack: 0.05 });
+      voice(d, { f0: 1000, f1: 700, dur: 0.5, type: "sine", vol: 0.4, delay: 0.5, attack: 0.02 });
+      voice(d, { f0: 700, f1: 1000, dur: 0.5, type: "sine", vol: 0.35, delay: 1.0, attack: 0.02 });
+    },
+    hawk: d => {
+      voice(d, { f0: 2800, f1: 1700, dur: 0.7, type: "sawtooth", vol: 0.28, filter: BP(2300, 2.5), attack: 0.03, vib: { rate: 30, depth: 90 } });
+    },
+    // 隔壁車道的車子從身邊呼嘯而過
+    passby: d => {
+      hiss(d, { f0: 600, f1: 2200, dur: 0.18, type: "bandpass", q: 0.9, vol: 0.5, attack: 0.08 });
+      hiss(d, { f0: 2200, f1: 350, dur: 0.3, type: "bandpass", q: 0.9, vol: 0.5, delay: 0.17, attack: 0.01 });
+    },
+    passlow: d => {
+      hiss(d, { f0: 200, f1: 700, dur: 0.3, type: "lowpass", vol: 0.8, attack: 0.15 });
+      hiss(d, { f0: 700, f1: 130, dur: 0.5, type: "lowpass", vol: 0.8, delay: 0.3, attack: 0.01 });
+      voice(d, { f0: 70, f1: 50, dur: 0.6, type: "sine", vol: 0.5, attack: 0.15 });
+    },
+    trainpass: d => {
+      hiss(d, { f0: 150, f1: 500, dur: 0.6, type: "lowpass", vol: 0.9, attack: 0.3 });
+      hiss(d, { f0: 500, f1: 120, dur: 0.9, type: "lowpass", vol: 0.9, delay: 0.6, attack: 0.01 });
+      for (let i = 0; i < 8; i += 1) {
+        voice(d, { f0: 140, f1: 70, dur: 0.07, type: "triangle", vol: 0.45, delay: 0.1 + i * 0.13, attack: 0.002 });
+      }
+    },
     // —— 即將撞上時的警告音（比一般環境音更急促） ——
     carhorn: d => {
       honk(d, [420, 525], 0.34, { vol: 0.3 });
@@ -486,7 +517,7 @@
   // ===== 天氣環境音（取代背景音樂）：日間鳥鳴、深夜蟲鳴與貓頭鷹、下雨與雷聲、下雪的寂靜、起風的呼嘯 =====
   // 全部用 Web Audio 即時合成。持續的聲音（風、雨）是一直在跑的噪音層，音量隨天氣漸變；
   // 鳥叫、蟲鳴、雷聲則是依天氣隨機排程的單次音效。
-  const ambience = { on: false, timer: 0, master: null, layers: null, target: { night: 0, rain: 0, snow: 0, wind: 0.3 }, lv: {}, nextEvent: {}, tickAt: 0 };
+  const ambience = { theme: "classic", on: false, timer: 0, master: null, layers: null, target: { night: 0, rain: 0, snow: 0, wind: 0.3 }, lv: {}, nextEvent: {}, tickAt: 0 };
   // 天氣環境音的總音量（0~1）。覺得太大聲或太小聲就改這個數字。
   const AMBIENCE_VOLUME = 0.35;
   const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -658,7 +689,7 @@
       const bus = context.createGain();
       bus.gain.value = level;
       bus.connect(ambience.master);
-      EVENTS[name](bus);
+      (EVENTS[name] || AMBIENT[name] || CRITTER[name])(bus);
       window.setTimeout(() => {
         try { bus.disconnect(); } catch { /* 已斷開 */ }
       }, ttl);
@@ -678,6 +709,60 @@
     { name: "rumble", layer: "thunder", gap: [18, 40], level: 0.3, need: 0.6, ttl: 7000 }
   ];
 
+  // 各冒險主題的「背景氛圍」：隨機出現的遠方聲響（音量刻意很小）。name 可用單次音效、環境音或角色叫聲。
+  const THEME_EVENTS = {
+    classic: [
+      { name: "dog", gap: [16, 30], level: 0.22 }, { name: "cow", gap: [24, 40], level: 0.2 },
+      { name: "chick", gap: [12, 22], level: 0.2 }, { name: "duck", gap: [20, 34], level: 0.2 }
+    ],
+    polar: [
+      { name: "wind", gap: [6, 12], level: 0.3 }, { name: "icecreak", gap: [14, 26], level: 0.28 },
+      { name: "penguin", gap: [18, 32], level: 0.2 }, { name: "seal", gap: [22, 38], level: 0.2 }
+    ],
+    desert: [
+      { name: "wind", gap: [6, 12], level: 0.3 }, { name: "hawk", gap: [20, 34], level: 0.22 },
+      { name: "rattle", gap: [22, 38], level: 0.2 }
+    ],
+    city: [
+      { name: "horn", gap: [6, 13], level: 0.18 }, { name: "siren", gap: [30, 50], level: 0.18 },
+      { name: "chatter", gap: [10, 18], level: 0.2 }, { name: "bell", gap: [14, 24], level: 0.2 }
+    ],
+    island: [
+      { name: "wave", gap: [4, 8], level: 0.28 }, { name: "gull", gap: [9, 17], level: 0.22 },
+      { name: "water", gap: [14, 24], level: 0.2 }
+    ],
+    japan: [
+      { name: "furin", gap: [7, 13], level: 0.24 }, { name: "templebell", gap: [24, 40], level: 0.22 },
+      { name: "bamboo", gap: [12, 22], level: 0.24 }, { name: "birds", gap: [8, 14], level: 0.2 }
+    ],
+    jungle: [
+      { name: "parrot", gap: [9, 18], level: 0.22 }, { name: "monkey", gap: [14, 26], level: 0.2 },
+      { name: "buzz", gap: [4, 9], level: 0.2 }, { name: "frog", gap: [10, 18], level: 0.2 }
+    ],
+    volcano: [
+      { name: "rumble", gap: [12, 24], level: 0.3, ttl: 7000 }, { name: "crackle", gap: [6, 12], level: 0.25 },
+      { name: "lava", gap: [10, 20], level: 0.25 }
+    ],
+    jurassic: [
+      { name: "roar", gap: [20, 36], level: 0.2 }, { name: "ptero", gap: [12, 24], level: 0.22 },
+      { name: "chirp", gap: [8, 16], level: 0.22 }
+    ],
+    halloween: [
+      { name: "owl", gap: [8, 15], level: 0.22 }, { name: "moan", gap: [10, 20], level: 0.22 },
+      { name: "crow", gap: [12, 22], level: 0.22 }, { name: "wolf", gap: [25, 40], level: 0.22, ttl: 7000 },
+      { name: "bat", gap: [9, 18], level: 0.2 }
+    ],
+    xmas: [
+      { name: "bells", gap: [10, 18], level: 0.22 }, { name: "twinkle", gap: [8, 14], level: 0.22 },
+      { name: "wind", gap: [8, 14], level: 0.25 }
+    ]
+  };
+
+  // 切換目前的冒險主題（每一格畫面都可以呼叫）；沒登記的主題會用「經典」。
+  function ambienceTheme(id) {
+    ambience.theme = THEME_EVENTS[id] ? id : "classic";
+  }
+
   function ambienceTick() {
     const context = audioContext;
     if (!ambience.on || !context) {
@@ -695,6 +780,18 @@
       if (now >= (ambience.nextEvent[rule.name] || 0)) {
         playEvent(rule.name, rule.level * (0.6 + 0.4 * lvl), rule.ttl);
         ambience.nextEvent[rule.name] = now + (rule.gap[0] + Math.random() * (rule.gap[1] - rule.gap[0])) / Math.max(0.5, lvl);
+      }
+    }
+    // 主題氛圍：下大雨或暴風雪時變少；用各自的計時器。
+    const calm = Math.max(0.25, 1 - 0.7 * ambience.target.rain - 0.4 * ambience.target.snow);
+    for (const rule of THEME_EVENTS[ambience.theme] || []) {
+      const key = ambience.theme + ":" + rule.name;
+      if (ambience.nextEvent[key] === undefined) {
+        ambience.nextEvent[key] = now + 1.5 + Math.random() * rule.gap[1] * 0.6;
+      }
+      if (now >= ambience.nextEvent[key]) {
+        playEvent(rule.name, rule.level * calm, rule.ttl);
+        ambience.nextEvent[key] = now + (rule.gap[0] + Math.random() * (rule.gap[1] - rule.gap[0])) / calm;
       }
     }
   }
@@ -1429,6 +1526,98 @@
     }
   };
 
+  // ===== 跳躍腳步聲：依腳下的地面（草地、沙地、雪地、柏油……）發出不同的聲音 =====
+  const jit = () => 0.88 + Math.random() * 0.24;
+  const STEP = {
+    grass: d => {
+      hiss(d, { f0: 1100 * jit(), f1: 600, dur: 0.08, type: "bandpass", q: 0.7, vol: 0.55, attack: 0.004 });
+      voice(d, { f0: 140, f1: 85, dur: 0.07, type: "sine", vol: 0.5, attack: 0.003 });
+    },
+    garden: d => {
+      hiss(d, { f0: 1400 * jit(), f1: 800, dur: 0.07, type: "bandpass", q: 0.8, vol: 0.45, attack: 0.004 });
+      voice(d, { f0: 190, f1: 110, dur: 0.06, type: "sine", vol: 0.4, attack: 0.003 });
+    },
+    leaves: d => {
+      hiss(d, { f0: 3000 * jit(), f1: 1800, dur: 0.1, type: "bandpass", q: 0.7, vol: 0.5, attack: 0.004 });
+      voice(d, { f0: 150, f1: 90, dur: 0.06, type: "sine", vol: 0.4, attack: 0.003 });
+    },
+    sand: d => {
+      hiss(d, { f0: 2400 * jit(), f1: 1200, dur: 0.11, type: "bandpass", q: 0.6, vol: 0.55, attack: 0.006 });
+      voice(d, { f0: 120, f1: 80, dur: 0.06, type: "sine", vol: 0.3, attack: 0.003 });
+    },
+    snow: d => {
+      hiss(d, { f0: 3600 * jit(), f1: 2200, dur: 0.1, type: "bandpass", q: 1.4, vol: 0.5, attack: 0.004 });
+      hiss(d, { f0: 1100, f1: 700, dur: 0.07, type: "bandpass", q: 1, vol: 0.25, delay: 0.02, attack: 0.004 });
+    },
+    pave: d => {
+      voice(d, { f0: 520 * jit(), f1: 280, dur: 0.04, type: "triangle", vol: 0.55, attack: 0.001 });
+      hiss(d, { f0: 3200, f1: 1800, dur: 0.03, type: "bandpass", q: 1.4, vol: 0.3, attack: 0.001 });
+    },
+    road: d => {
+      voice(d, { f0: 330 * jit(), f1: 180, dur: 0.05, type: "triangle", vol: 0.5, attack: 0.002 });
+      hiss(d, { f0: 1500, f1: 700, dur: 0.05, type: "lowpass", vol: 0.3, attack: 0.002 });
+    },
+    rail: d => {
+      voice(d, { f0: 1200 * jit(), f1: 900, dur: 0.06, type: "triangle", vol: 0.3, attack: 0.001 });
+      hiss(d, { f0: 2600, f1: 1400, dur: 0.06, type: "bandpass", q: 1.2, vol: 0.45, attack: 0.002 });
+      voice(d, { f0: 200, f1: 110, dur: 0.05, type: "sine", vol: 0.35, attack: 0.002 });
+    },
+    gravel: d => {
+      [0, 0.025, 0.05].forEach(t => hiss(d, { f0: 2800 * jit(), f1: 1500, dur: 0.03, type: "bandpass", q: 1.2, vol: 0.45, delay: t, attack: 0.002 }));
+      voice(d, { f0: 130, f1: 80, dur: 0.06, type: "sine", vol: 0.35, attack: 0.003 });
+    },
+    mud: d => {
+      voice(d, { f0: 200 * jit(), f1: 90, dur: 0.1, type: "sine", vol: 0.5, attack: 0.004, vib: { rate: 25, depth: 20 } });
+      hiss(d, { f0: 700, f1: 350, dur: 0.1, type: "lowpass", vol: 0.35, attack: 0.004 });
+    }
+  };
+
+  // 往前／左右跳一步：一聲輕快的「噗」加上腳下材質的聲音。
+  function hop(surface) {
+    const j = jit();
+    fx(d => {
+      voice(d, { f0: 400 * j, f1: 620 * j, dur: 0.07, type: "sine", vol: 0.26, attack: 0.004 });
+      (STEP[surface] || STEP.grass)(d);
+    }, 0.2, 900);
+  }
+
+  // 分數里程碑：每 10 分輕輕「叮叮」，每 50 分三連音，每 100 分小號角。
+  function milestone(score) {
+    if (score > 0 && score % 100 === 0) {
+      fx(d => {
+        [523, 659, 784, 1047].forEach((f, i) => {
+          voice(d, { f0: f, dur: 0.2, type: "triangle", vol: 0.5, delay: i * 0.1, attack: 0.004 });
+          voice(d, { f0: f * 2, dur: 0.14, type: "sine", vol: 0.14, delay: i * 0.1, attack: 0.004 });
+        });
+        voice(d, { f0: 1047, dur: 0.5, type: "triangle", vol: 0.45, delay: 0.42, attack: 0.004 });
+        [0.45, 0.52, 0.6].forEach((t, i) => voice(d, { f0: 2093 + i * 400, dur: 0.18, type: "sine", vol: 0.2, delay: t, attack: 0.003 }));
+      }, 0.3, 1400);
+    } else if (score > 0 && score % 50 === 0) {
+      fx(d => {
+        [659, 784, 1047].forEach((f, i) => voice(d, { f0: f, dur: 0.14, type: "triangle", vol: 0.5, delay: i * 0.08, attack: 0.004 }));
+      }, 0.26, 900);
+    } else if (score > 0 && score % 10 === 0) {
+      fx(d => {
+        voice(d, { f0: 880, dur: 0.1, type: "sine", vol: 0.45, attack: 0.004 });
+        voice(d, { f0: 1175, dur: 0.14, type: "sine", vol: 0.4, delay: 0.08, attack: 0.004 });
+      }, 0.2, 600);
+    }
+  }
+
+  // 刷新個人最佳紀錄：歡呼式的上行音階與閃亮星光。
+  function record() {
+    fx(d => {
+      [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => {
+        voice(d, { f0: f, dur: 0.22, type: "triangle", vol: 0.5, delay: i * 0.09, attack: 0.004 });
+        voice(d, { f0: f * 2, dur: 0.15, type: "sine", vol: 0.14, delay: i * 0.09, attack: 0.004 });
+      });
+      voice(d, { f0: 1568, dur: 0.7, type: "triangle", vol: 0.45, delay: 0.55, attack: 0.004 });
+      voice(d, { f0: 1047, dur: 0.7, type: "triangle", vol: 0.3, delay: 0.55, attack: 0.004 });
+      for (let i = 0; i < 6; i += 1) voice(d, { f0: 2600 + (i * 370) % 1500, dur: 0.12, type: "sine", vol: 0.18, delay: 0.6 + i * 0.07, attack: 0.003 });
+      hiss(d, { f0: 5000, f1: 7000, dur: 0.5, type: "highpass", vol: 0.12, delay: 0.55, attack: 0.1 });
+    }, 0.3, 2000);
+  }
+
   function land(kind) {
     fx(LAND[kind] || LAND.wood, 0.24, 1500);
   }
@@ -1449,6 +1638,10 @@
     ambienceStart,
     ambienceStop,
     ambienceSet,
+    ambienceTheme,
+    hop,
+    milestone,
+    record,
     thunder
   });
 })();

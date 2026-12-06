@@ -934,6 +934,7 @@
     game.overAt = timestamp;
     elements.pauseOverlay.hidden = true;
     elements.pauseButton.disabled = true;
+    const previousBest = getBestScore();
     saveSessionScore();
 
     let info = END_REASONS[reason] || END_REASONS.car;
@@ -950,6 +951,9 @@
     $("result-reason").textContent = info.label;
     $("result-subtitle").textContent = info.subtitle;
     sound.fail(reason, { car: game.hitCar ? game.hitCar.kind : "", lava: info === LAVA_END[reason] });
+    if (previousBest > 0 && state.sessionScore > previousBest) {
+      window.setTimeout(() => sound.record(), 1500);
+    }
   }
 
   function showResultDialog() {
@@ -1385,6 +1389,21 @@
     }
   }
 
+  // 腳下的地面材質：決定跳躍時的腳步聲（草地、沙地、雪地、柏油、鐵軌、火山碎石……）。
+  function stepSurface(row) {
+    if (!row) return "grass";
+    if (row.type === "rail") return "rail";
+    if (row.type === "road") return "road";
+    if (row.type === "pave") return "pave";
+    if (row.type === "snow") return "snow";
+    if (row.type === "sand") return "sand";
+    if (row.type === "garden") return "garden";
+    if (row.theme === "volcano") return "gravel";
+    if (row.theme === "jungle" || row.theme === "jurassic") return "leaves";
+    if (row.theme === "halloween") return "mud";
+    return "grass";
+  }
+
   function movePlayer(dx = 0, forward = true) {
     if (!game.running || !state.activeSession || state.isPaused) {
       return;
@@ -1410,7 +1429,8 @@
     }
     game.lastMove = now;
     game.player.hopAt = now;
-    sound.click();
+    sound.hop(stepSurface(game.rows.get(game.player.z)));
+    if (forward && state.sessionScore > 0) sound.milestone(state.sessionScore);
     // 遊戲中偶爾（至少間隔 6 秒、約三成機率）發出角色自己的叫聲，不會一直吵。
     if (now - game.lastCritter > 6000 && Math.random() < 0.3) {
       game.lastCritter = now;
@@ -4712,6 +4732,7 @@
     updateEdgeWarning();
     updateAmbient();
     if (state.activeSession && !state.isPaused && game.weather) sound.ambienceSet(game.weather);
+    if (state.activeSession && !state.isPaused) sound.ambienceTheme(currentThemeId());
     updateCarWarning();
     drawGameScene(timestamp);
     if (game.running) {
@@ -4864,6 +4885,22 @@
       }
       if (Math.abs(row.z - pz) > 1.1) {
         continue;
+      }
+      // 隔壁車道的車子從身邊呼嘯而過（只有「剛好經過玩家左右」的那一瞬間才響一次）。
+      const lane = Math.abs(row.z - pz);
+      if (lane > 0.5 && lane < 1.7) {
+        for (const car of row.cars) {
+          const o = car.x - px;
+          const tNow = performance.now();
+          const crossed = car._po !== undefined && tNow - car._pt < 250 && car._po * o <= 0 && Math.abs(o) < 1.6;
+          car._po = o;
+          car._pt = tNow;
+          if (crossed) {
+            if (!car._pk) car._pk = {};
+            const pk = car.kind === "train" ? "trainpass" : car.kind === "truck" || car.kind === "bus" || car.kind === "trex" || car.kind === "trike" ? "passlow" : "passby";
+            ambTrigger(pk, car._pk, car.kind === "train" ? 1 : 0.8);
+          }
+        }
       }
       for (const car of row.cars) {
         const off = car.x - px;
