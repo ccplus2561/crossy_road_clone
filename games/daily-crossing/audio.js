@@ -362,6 +362,8 @@
   // 全部用 Web Audio 即時合成。持續的聲音（風、雨）是一直在跑的噪音層，音量隨天氣漸變；
   // 鳥叫、蟲鳴、雷聲則是依天氣隨機排程的單次音效。
   const ambience = { on: false, timer: 0, master: null, layers: null, target: { night: 0, rain: 0, snow: 0, wind: 0.3 }, lv: {}, nextEvent: {}, tickAt: 0 };
+  // 天氣環境音的總音量（0~1）。覺得太大聲或太小聲就改這個數字。
+  const AMBIENCE_VOLUME = 0.35;
   const clamp01 = v => Math.max(0, Math.min(1, v));
 
   // 由天氣數值（0~1）算出每一層該有多大聲。
@@ -596,7 +598,7 @@
       }
       ambience.master = context.createGain();
       ambience.master.gain.setValueAtTime(0.0001, context.currentTime);
-      ambience.master.gain.linearRampToValueAtTime(1, context.currentTime + 1.2);
+      ambience.master.gain.linearRampToValueAtTime(AMBIENCE_VOLUME, context.currentTime + 1.2);
       ambience.master.connect(context.destination);
       ambience.layers = buildAmbience(context, ambience.master);
       ambience.on = true;
