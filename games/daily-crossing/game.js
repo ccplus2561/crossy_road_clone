@@ -411,13 +411,22 @@
   // 大廳示範與正式遊戲共用同一套 3D 繪製程式；繪製時暫時切換 game / gameContext。
   let gameContext = mainContext;
 
+  // 角色解鎖：除了預設的小雞，其他角色都要花 1 M 點兌換。
+  // M 點目前只存在這台裝置（localStorage），尚未與 MiniHub 帳號橋接；合併時只需替換下方 wallet 的實作。
+  const DEFAULT_CHARACTER = "chick";
+  const CHARACTER_PRICE = 1;
+  const DAILY_M_POINTS = 1; // 對應 MiniHub 每日簽到 +1 M；每天第一次開啟遊戲自動領取
+
   // 狀態
   function createDefaultState() {
     return {
       nickname: DEFAULT_NICKNAME,
       selectedMode: "random",
       selectedTheme: "random",
-      selectedCharacter: "chick",
+      selectedCharacter: DEFAULT_CHARACTER,
+      unlockedCharacters: [DEFAULT_CHARACTER],
+      mPoints: 0,
+      lastDailyKey: "",
       completedMissions: [],
       viewedCharacters: false,
       settings: {
@@ -519,7 +528,20 @@
       if (Object.prototype.hasOwnProperty.call(THEMES, saved.selectedTheme)) {
         state.selectedTheme = saved.selectedTheme;
       }
-      if (CHARACTERS.some(character => character.id === saved.selectedCharacter)) {
+      if (Array.isArray(saved.unlockedCharacters)) {
+        state.unlockedCharacters = [DEFAULT_CHARACTER, ...saved.unlockedCharacters.filter(id =>
+          id !== DEFAULT_CHARACTER && CHARACTERS.some(character => character.id === id)
+        )];
+        state.unlockedCharacters = Array.from(new Set(state.unlockedCharacters));
+      }
+      const savedPoints = Number(saved.mPoints);
+      if (Number.isFinite(savedPoints) && savedPoints > 0) {
+        state.mPoints = Math.round(savedPoints * 10) / 10;
+      }
+      if (typeof saved.lastDailyKey === "string") {
+        state.lastDailyKey = saved.lastDailyKey;
+      }
+      if (CHARACTERS.some(character => character.id === saved.selectedCharacter) && state.unlockedCharacters.includes(saved.selectedCharacter)) {
         state.selectedCharacter = saved.selectedCharacter;
       }
       // 舊版 bestScore 不再讀取；最高步數只由 MiniHub 雲端排行榜提供。
@@ -547,6 +569,9 @@
         selectedMode: state.selectedMode,
         selectedTheme: state.selectedTheme,
         selectedCharacter: state.selectedCharacter,
+        unlockedCharacters: state.unlockedCharacters,
+        mPoints: state.mPoints,
+        lastDailyKey: state.lastDailyKey,
         completedMissions: state.completedMissions,
         viewedCharacters: state.viewedCharacters,
         settings: state.settings
@@ -557,8 +582,44 @@
     }
   }
 
+  // 本機 M 點錢包（合併 MiniHub 時，把這幾個函式改接 MiniHub.mPoints 即可）。
+  const wallet = {
+    balance: () => state.mPoints,
+    spend(amount) {
+      if (state.mPoints + 1e-9 < amount) {
+        return false;
+      }
+      state.mPoints = Math.max(0, Math.round((state.mPoints - amount) * 10) / 10);
+      return true;
+    },
+    add(amount) {
+      state.mPoints = Math.round((state.mPoints + amount) * 10) / 10;
+    }
+  };
+
+  function formatPoints(value) {
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  }
+
+  function isCharacterUnlocked(characterId) {
+    return characterId === DEFAULT_CHARACTER || state.unlockedCharacters.includes(characterId);
+  }
+
+  function claimDailyPoints() {
+    const today = getDateKey();
+    if (state.lastDailyKey === today) {
+      return;
+    }
+    state.lastDailyKey = today;
+    wallet.add(DAILY_M_POINTS);
+    saveState();
+    showToast(`每日登入 +${DAILY_M_POINTS} M 點`);
+  }
+
   function resetSavedState() {
-    Object.assign(state, createDefaultState());
+    // 已兌換的角色與 M 點是玩家的資產，重設偏好時要保留。
+    const { unlockedCharacters, mPoints, lastDailyKey } = state;
+    Object.assign(state, createDefaultState(), { unlockedCharacters, mPoints, lastDailyKey });
     saveState();
     renderAll();
     showView("home");
@@ -784,6 +845,10 @@
     const bestScore = getBestScore();
     $("today-label").textContent = getDateKey().replaceAll("-", "/");
     $("settings-characters").textContent = String(characterCount);
+    const walletEl = $("wallet-points");
+    if (walletEl) {
+      walletEl.textContent = formatPoints(wallet.balance());
+    }
     $("settings-best").textContent = String(bestScore);
     $("nickname-input").value = state.nickname;
     $("session-mode-name").textContent = MODES[state.selectedMode].name;
@@ -981,8 +1046,29 @@
     showToast(`已選擇「${THEMES[themeId].name}」主題。`);
   }
 
+  function unlockCharacter(character) {
+    if (wallet.balance() + 1e-9 < CHARACTER_PRICE) {
+      sound.click();
+      showToast(`M 點不足：兌換「${character.name}」需要 ${CHARACTER_PRICE} M 點，目前只有 ${formatPoints(wallet.balance())} M 點。`);
+      return false;
+    }
+    if (!window.confirm(`要用 ${CHARACTER_PRICE} M 點兌換「${character.name}」嗎？\n目前餘額：${formatPoints(wallet.balance())} M 點`)) {
+      return false;
+    }
+    if (!wallet.spend(CHARACTER_PRICE)) {
+      return false;
+    }
+    state.unlockedCharacters.push(character.id);
+    saveState();
+    showToast(`已兌換「${character.name}」！剩餘 ${formatPoints(wallet.balance())} M 點。`);
+    return true;
+  }
+
   function chooseCharacter(characterId) {
     const character = getCharacter(characterId);
+    if (!isCharacterUnlocked(character.id) && !unlockCharacter(character)) {
+      return;
+    }
     state.selectedCharacter = character.id;
     saveState();
     closeDock();
@@ -1223,10 +1309,12 @@
     const fallbackId = known.has("other") ? "other" : categories[0].id;
     const renderCard = character => {
       const selected = state.selectedCharacter === character.id;
+      const locked = !isCharacterUnlocked(character.id);
       return `
-        <button class="character-card character-${character.id}${selected ? " is-current" : ""}" type="button" data-character="${character.id}" aria-pressed="${selected}" aria-label="選擇${character.name}">
+        <button class="character-card character-${character.id}${selected ? " is-current" : ""}${locked ? " is-locked" : ""}" type="button" data-character="${character.id}" aria-pressed="${selected}" aria-label="${locked ? `兌換${character.name}，需要 ${CHARACTER_PRICE} M 點` : `選擇${character.name}`}">
           <span class="character-art" aria-hidden="true"><canvas class="character-3d" data-model3d="${character.id}"></canvas></span>
           <strong class="character-name">${character.name}</strong>
+          ${locked ? `<span class="character-lock" aria-hidden="true">🔒 ${CHARACTER_PRICE} M 點</span>` : ""}
           <span class="character-check" aria-hidden="true">✓</span>
         </button>
       `;
@@ -6052,6 +6140,8 @@
     applyAudioPreferences();
     renderAll();
     showView("home");
+    claimDailyPoints();
+    renderHUD();
 
     document.addEventListener("click", handleClick);
     document.addEventListener("keydown", handleKeydown);

@@ -1214,3 +1214,15 @@ body.is-playing .topbar .session-score strong { font-size: 24px; }
   body.is-playing .topbar .session-score > span { font-size: 11px; }
   body.is-playing .topbar .session-score strong { font-size: 20px; }
 }
+
+/* 角色上鎖與 M 點錢包 */
+.page-heading-modes { position: relative; }
+.wallet-chip { margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: #fffbe9; color: var(--ink); font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 14px rgba(42,73,48,.07); }
+.wallet-chip strong { font-size: 16px; color: #b07a10; }
+.character-card.is-locked .character-art canvas { filter: grayscale(1) brightness(.55) contrast(.9); opacity: .85; }
+.character-card.is-locked .character-art::before { content: "🔒"; position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-size: 34px; text-shadow: 0 2px 8px rgba(0,0,0,.35); pointer-events: none; }
+.character-card.is-locked .character-name { color: var(--muted); }
+.character-lock { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: #fff3c9; color: #8a5d00; font-size: 12px; font-weight: 800; }
+.character-card.is-locked { border-style: dashed; }
+.character-card.is-locked:hover .character-lock { background: #ffe08a; }
+@media (max-width: 560px) { .wallet-chip { padding: 5px 10px; font-size: 11px; } .wallet-chip strong { font-size: 13px; } .character-lock { font-size: 10px; padding: 2px 7px; } .character-card.is-locked .character-art::before { font-size: 26px; } }
