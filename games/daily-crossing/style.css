@@ -1226,3 +1226,11 @@ body.is-playing .topbar .session-score strong { font-size: 24px; }
 .character-card.is-locked { border-style: dashed; }
 .character-card.is-locked:hover .character-lock { background: #ffe08a; }
 @media (max-width: 560px) { .wallet-chip { padding: 5px 10px; font-size: 11px; } .wallet-chip strong { font-size: 13px; } .character-lock { font-size: 10px; padding: 2px 7px; } .character-card.is-locked .character-art::before { font-size: 26px; } }
+
+/* 主題／天氣上鎖 */
+.mode-card.is-locked, .theme-card.is-locked { border-style: dashed; }
+.mode-card.is-locked .mode-art, .theme-card.is-locked .theme-art { filter: grayscale(.85) brightness(.8); }
+.mode-card.is-locked .mode-select-label, .theme-card.is-locked .theme-select-label { color: #8a5d00; }
+.dock-option.is-locked { opacity: .85; }
+.dock-option.is-locked span[aria-hidden] { filter: grayscale(1); }
+.dock-lock { display: block; margin-top: 2px; font-style: normal; font-size: 10px; font-weight: 800; color: #8a5d00; }

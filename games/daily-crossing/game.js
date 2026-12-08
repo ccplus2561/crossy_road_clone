@@ -415,6 +415,13 @@
   // M 點目前只存在這台裝置（localStorage），尚未與 MiniHub 帳號橋接；合併時只需替換下方 wallet 的實作。
   const DEFAULT_CHARACTER = "chick";
   const CHARACTER_PRICE = 1;
+  // 主題與天氣同樣上鎖：只有「隨機」與預設的「經典」主題、「日間」天氣免費，其他各要 1 M 點。
+  // 選「隨機」時，只會從已解鎖的主題／天氣裡抽。
+  const FREE_THEMES = ["random", "classic"];
+  const FREE_MODES = ["random", "day"];
+  const ITEM_PRICE = 1;
+  // 複合天氣（夜裡下雨等）要同時解鎖它包含的每一種天氣。
+  const WEATHER_PARTS = { day: ["day"], night: ["night"], rain: ["rain"], snow: ["snow"], wind: ["wind"], nightRain: ["night", "rain"], nightSnow: ["night", "snow"], nightWind: ["night", "wind"] };
   const DAILY_M_POINTS = 1; // 對應 MiniHub 每日簽到 +1 M；每天第一次開啟遊戲自動領取
 
   // 狀態
@@ -425,6 +432,8 @@
       selectedTheme: "random",
       selectedCharacter: DEFAULT_CHARACTER,
       unlockedCharacters: [DEFAULT_CHARACTER],
+      unlockedThemes: [],
+      unlockedModes: [],
       mPoints: 0,
       lastDailyKey: "",
       completedMissions: [],
@@ -519,13 +528,18 @@
       if (typeof saved.nickname === "string" && saved.nickname.trim()) {
         state.nickname = saved.nickname.trim().slice(0, 12);
       }
-      if (Object.prototype.hasOwnProperty.call(MODES, saved.selectedMode)) {
+      const cleanIds = (list, table, free) => Array.isArray(list)
+        ? Array.from(new Set(list.filter(id => Object.prototype.hasOwnProperty.call(table, id) && !free.includes(id))))
+        : [];
+      state.unlockedThemes = cleanIds(saved.unlockedThemes, THEMES, FREE_THEMES);
+      state.unlockedModes = cleanIds(saved.unlockedModes, MODES, FREE_MODES);
+      if (Object.prototype.hasOwnProperty.call(MODES, saved.selectedMode) && (FREE_MODES.includes(saved.selectedMode) || state.unlockedModes.includes(saved.selectedMode))) {
         state.selectedMode = saved.selectedMode;
       }
       if (saved.selectedTheme === "antarctic" || saved.selectedTheme === "arctic") {
         saved.selectedTheme = "polar"; // 舊版的南極／北極已合併為「南北極」
       }
-      if (Object.prototype.hasOwnProperty.call(THEMES, saved.selectedTheme)) {
+      if (Object.prototype.hasOwnProperty.call(THEMES, saved.selectedTheme) && (FREE_THEMES.includes(saved.selectedTheme) || state.unlockedThemes.includes(saved.selectedTheme))) {
         state.selectedTheme = saved.selectedTheme;
       }
       if (Array.isArray(saved.unlockedCharacters)) {
@@ -570,6 +584,8 @@
         selectedTheme: state.selectedTheme,
         selectedCharacter: state.selectedCharacter,
         unlockedCharacters: state.unlockedCharacters,
+        unlockedThemes: state.unlockedThemes,
+        unlockedModes: state.unlockedModes,
         mPoints: state.mPoints,
         lastDailyKey: state.lastDailyKey,
         completedMissions: state.completedMissions,
@@ -601,6 +617,18 @@
     return Number.isInteger(value) ? String(value) : value.toFixed(1);
   }
 
+  function isThemeUnlocked(id) {
+    return FREE_THEMES.includes(id) || state.unlockedThemes.includes(id);
+  }
+
+  function isModeUnlocked(id) {
+    return FREE_MODES.includes(id) || state.unlockedModes.includes(id);
+  }
+
+  function isWeatherUnlocked(key) {
+    return (WEATHER_PARTS[key] || [key]).every(part => isModeUnlocked(part));
+  }
+
   function isCharacterUnlocked(characterId) {
     return characterId === DEFAULT_CHARACTER || state.unlockedCharacters.includes(characterId);
   }
@@ -618,8 +646,8 @@
 
   function resetSavedState() {
     // 已兌換的角色與 M 點是玩家的資產，重設偏好時要保留。
-    const { unlockedCharacters, mPoints, lastDailyKey } = state;
-    Object.assign(state, createDefaultState(), { unlockedCharacters, mPoints, lastDailyKey });
+    const { unlockedCharacters, unlockedThemes, unlockedModes, mPoints, lastDailyKey } = state;
+    Object.assign(state, createDefaultState(), { unlockedCharacters, unlockedThemes, unlockedModes, mPoints, lastDailyKey });
     saveState();
     renderAll();
     showView("home");
@@ -866,9 +894,9 @@
 
   function dockOptions(kind) {
     if (kind === "theme") {
-      return { title: "選擇冒險主題", attr: "data-theme", items: Object.keys(THEMES).map(id => ({ id, icon: THEME_ICONS[id] || "🎲", name: THEMES[id].name, selected: state.selectedTheme === id })) };
+      return { title: "選擇冒險主題", attr: "data-theme", items: Object.keys(THEMES).map(id => ({ id, icon: THEME_ICONS[id] || "🎲", name: THEMES[id].name, selected: state.selectedTheme === id, locked: !isThemeUnlocked(id) })) };
     }
-    return { title: "選擇天氣", attr: "data-mode", items: Object.keys(MODES).map(id => ({ id, icon: MODES[id].icon, name: MODES[id].name, selected: state.selectedMode === id })) };
+    return { title: "選擇天氣", attr: "data-mode", items: Object.keys(MODES).map(id => ({ id, icon: MODES[id].icon, name: MODES[id].name, selected: state.selectedMode === id, locked: !isModeUnlocked(id) })) };
   }
 
   function renderDock() {
@@ -908,7 +936,7 @@
     }
     const opt = dockOptions(dockOpen);
     pop.dataset.kind = dockOpen;
-    pop.innerHTML = `<h3>${opt.title}</h3><div class="dock-grid">${opt.items.map(item => `<button class="dock-option${item.selected ? " is-selected" : ""}" type="button" ${opt.attr}="${item.id}"><span aria-hidden="true">${item.icon}</span><strong>${item.name}</strong></button>`).join("")}</div>`;
+    pop.innerHTML = `<h3>${opt.title}</h3><div class="dock-grid">${opt.items.map(item => `<button class="dock-option${item.selected ? " is-selected" : ""}${item.locked ? " is-locked" : ""}" type="button" ${opt.attr}="${item.id}"><span aria-hidden="true">${item.icon}</span><strong>${item.name}</strong>${item.locked ? `<em class="dock-lock">🔒 ${ITEM_PRICE} M</em>` : ""}</button>`).join("")}</div>`;
     pop.hidden = false;
     positionDockPop();
   }
@@ -1021,6 +1049,12 @@
       return;
     }
 
+    if (!isModeUnlocked(modeId)) {
+      if (!purchase(MODES[modeId].name, ITEM_PRICE)) {
+        return;
+      }
+      state.unlockedModes.push(modeId);
+    }
     state.selectedMode = modeId;
     saveState();
     closeDock();
@@ -1036,6 +1070,12 @@
       return;
     }
 
+    if (!isThemeUnlocked(themeId)) {
+      if (!purchase(THEMES[themeId].name, ITEM_PRICE)) {
+        return;
+      }
+      state.unlockedThemes.push(themeId);
+    }
     state.selectedTheme = themeId;
     saveState();
     closeDock();
@@ -1046,21 +1086,29 @@
     showToast(`已選擇「${THEMES[themeId].name}」主題。`);
   }
 
-  function unlockCharacter(character) {
-    if (wallet.balance() + 1e-9 < CHARACTER_PRICE) {
+  // 兌換流程共用：確認 → 扣點。成功回傳 true，呼叫端再把項目加入已解鎖清單。
+  function purchase(name, price) {
+    if (wallet.balance() + 1e-9 < price) {
       sound.click();
-      showToast(`M 點不足：兌換「${character.name}」需要 ${CHARACTER_PRICE} M 點，目前只有 ${formatPoints(wallet.balance())} M 點。`);
+      showToast(`M 點不足：兌換「${name}」需要 ${price} M 點，目前只有 ${formatPoints(wallet.balance())} M 點。`);
       return false;
     }
-    if (!window.confirm(`要用 ${CHARACTER_PRICE} M 點兌換「${character.name}」嗎？\n目前餘額：${formatPoints(wallet.balance())} M 點`)) {
+    if (!window.confirm(`要用 ${price} M 點兌換「${name}」嗎？\n目前餘額：${formatPoints(wallet.balance())} M 點`)) {
       return false;
     }
-    if (!wallet.spend(CHARACTER_PRICE)) {
+    if (!wallet.spend(price)) {
+      return false;
+    }
+    showToast(`已兌換「${name}」！剩餘 ${formatPoints(wallet.balance())} M 點。`);
+    return true;
+  }
+
+  function unlockCharacter(character) {
+    if (!purchase(character.name, CHARACTER_PRICE)) {
       return false;
     }
     state.unlockedCharacters.push(character.id);
     saveState();
-    showToast(`已兌換「${character.name}」！剩餘 ${formatPoints(wallet.balance())} M 點。`);
     return true;
   }
 
@@ -1293,13 +1341,17 @@
   function renderModes() {
     elements.modeGrid.querySelectorAll("[data-mode]").forEach(card => {
       const selected = card.dataset.mode === state.selectedMode;
+      const locked = !isModeUnlocked(card.dataset.mode);
       card.classList.toggle("is-selected", selected);
-      card.querySelector(".mode-select-label").textContent = selected ? "目前選擇 ✓" : "選擇模式";
+      card.classList.toggle("is-locked", locked);
+      card.querySelector(".mode-select-label").textContent = selected ? "目前選擇 ✓" : locked ? `🔒 ${ITEM_PRICE} M 點兌換` : "選擇模式";
     });
     elements.themeGrid.querySelectorAll("[data-theme]").forEach(card => {
       const selected = card.dataset.theme === state.selectedTheme;
+      const locked = !isThemeUnlocked(card.dataset.theme);
       card.classList.toggle("is-selected", selected);
-      card.querySelector(".theme-select-label").textContent = selected ? "目前選擇 ✓" : "選擇主題";
+      card.classList.toggle("is-locked", locked);
+      card.querySelector(".theme-select-label").textContent = selected ? "目前選擇 ✓" : locked ? `🔒 ${ITEM_PRICE} M 點兌換` : "選擇主題";
     });
   }
 
@@ -1451,14 +1503,15 @@
     }
     // 隨機主題以數個地面區段為單位切換，讓風景自然連續。
     // 每個主題連續維持約 14 排，且不會連續出現同一個主題。
+    const pool = RANDOM_THEME_IDS.filter(isThemeUnlocked); // 隨機只會抽到已解鎖的主題
     const region = Math.floor((z + 4) / 14);
-    const n = RANDOM_THEME_IDS.length;
+    const n = pool.length;
     const pick = r => Math.floor(randomForRow(r + 731 + game.themeSeed) * n);
     let idx = pick(region);
     if (idx === pick(region - 1)) {
       idx = (idx + 1 + Math.floor(randomForRow(region + 977 + game.themeSeed) * (n - 1))) % n;
     }
-    return RANDOM_THEME_IDS[idx];
+    return pool[idx];
   }
 
   // 車種依速度分三種：慢速貨車、一般轎車、快速跑車，速度差距明顯。
@@ -4427,7 +4480,7 @@
     fxT = t;
     const fixedKey = WEATHER_LOCK[state.selectedMode] || null;
     if (!game.weather) {
-      const all = Object.keys(WEATHER_STATES);
+      const all = Object.keys(WEATHER_STATES).filter(isWeatherUnlocked); // 隨機只會抽到已解鎖的天氣
       const key = fixedKey || (game.demoView ? "day" : all[Math.floor(Math.random() * all.length)]);
       game.weather = Object.assign({ key, last: t, nextAt: t + 25000 }, { night: WEATHER_STATES[key].night, rain: WEATHER_STATES[key].rain, snow: WEATHER_STATES[key].snow, wind: WEATHER_STATES[key].wind });
     }
@@ -4446,8 +4499,10 @@
       w.key = fixedKey;
       w.nextAt = t + 8000;
     } else if (t >= w.nextAt) {
-      const keys = Object.keys(WEATHER_STATES).filter(k => k !== w.key);
-      w.key = keys[Math.floor(Math.random() * keys.length)];
+      const keys = Object.keys(WEATHER_STATES).filter(k => k !== w.key && isWeatherUnlocked(k));
+      if (keys.length) {
+        w.key = keys[Math.floor(Math.random() * keys.length)];
+      }
       w.nextAt = t + 30000 + Math.random() * 15000;
       if (!game.demoView && state.activeSession && !game.over) {
         const here = game.rows.get(Math.round(game.vis.z));
