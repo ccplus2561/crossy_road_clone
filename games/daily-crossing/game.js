@@ -381,7 +381,7 @@
     nickname: () => ({ current: state.nickname !== DEFAULT_NICKNAME ? 1 : 0, total: 1 })
   };
   const VIEW_IDS = ["home", "modes", "characters", "missions", "ranking", "settings", "game"];
-  const IS_EMBEDDED = window.parent !== window;
+  // MiniHub SDK 由 index.html 在本檔之前載入；獨立執行時允許 SDK 不存在。
 
   // DOM
   const $ = id => document.getElementById(id);
@@ -418,7 +418,6 @@
       selectedMode: "random",
       selectedTheme: "random",
       selectedCharacter: "chick",
-      bestScore: 0,
       completedMissions: [],
       viewedCharacters: false,
       settings: {
@@ -434,15 +433,20 @@
   const state = createDefaultState();
   const hub = {
     enabled: false,
-    bestScore: 0,
-    submitted: false,
+    sdkAvailable: false,
+    board: null,
+    boardState: {
+      supported: false, logged: false, rankOn: false, myName: "", uid: "",
+      mode: "", order: "desc", unit: "步", best: 0, top: [], myRank: 0
+    },
     unsubscribe: null,
     preferences: {
       mute: false,
       sfx: true,
-      music: false
+      music: true
     }
   };
+  let startRequestPending = false;
   let toastTimer = null;
   const createGameObject = () => ({
     running: false,
@@ -497,6 +501,12 @@
         return;
       }
 
+      // 升級時順便清除舊版存在 localStorage 的最高分，後續只保留玩家偏好設定。
+      if (Object.prototype.hasOwnProperty.call(saved, "bestScore")) {
+        delete saved.bestScore;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch { /* 清理失敗不影響遊戲 */ }
+      }
+
       if (typeof saved.nickname === "string" && saved.nickname.trim()) {
         state.nickname = saved.nickname.trim().slice(0, 12);
       }
@@ -512,9 +522,7 @@
       if (CHARACTERS.some(character => character.id === saved.selectedCharacter)) {
         state.selectedCharacter = saved.selectedCharacter;
       }
-      if (Number.isFinite(saved.bestScore)) {
-        state.bestScore = Math.max(0, Math.floor(saved.bestScore));
-      }
+      // 舊版 bestScore 不再讀取；最高步數只由 MiniHub 雲端排行榜提供。
       const savedMissions = Array.isArray(saved.completedMissions)
         ? saved.completedMissions
         : saved.claimedMissions;
@@ -539,7 +547,6 @@
         selectedMode: state.selectedMode,
         selectedTheme: state.selectedTheme,
         selectedCharacter: state.selectedCharacter,
-        bestScore: state.bestScore,
         completedMissions: state.completedMissions,
         viewedCharacters: state.viewedCharacters,
         settings: state.settings
@@ -555,7 +562,7 @@
     saveState();
     renderAll();
     showView("home");
-    showToast("本機資料已重設。");
+    showToast("本機偏好設定已重設；MiniHub 雲端成績不受影響。");
   }
 
   // 大廳整合
@@ -576,23 +583,21 @@
   });
 
   function readHubPreferences() {
-    if (!IS_EMBEDDED) {
+    const api = window.MiniHub;
+    if (!api || typeof api.prefs !== "function") {
+      hub.preferences = { mute: false, sfx: true, music: true };
       return;
     }
 
     try {
-      if (typeof window.parent.MiniHubPrefs === "function") {
-        const preferences = window.parent.MiniHubPrefs();
-        if (preferences && typeof preferences === "object") {
-          hub.preferences = {
-            mute: preferences.mute === true,
-            sfx: preferences.sfx !== false,
-            music: preferences.music !== false
-          };
-        }
-      }
+      const preferences = api.prefs() || {};
+      hub.preferences = {
+        mute: preferences.mute === true,
+        sfx: preferences.sfx !== false,
+        music: preferences.music !== false
+      };
     } catch {
-      hub.preferences = { mute: false, sfx: true, music: false };
+      hub.preferences = { mute: false, sfx: true, music: true };
     }
   }
 
@@ -604,62 +609,61 @@
   }
 
   function initMiniHub() {
-    if (!IS_EMBEDDED) {
+    const api = window.MiniHub;
+    if (!api) {
+      renderAudioControls();
+      renderRanking();
       return;
     }
 
-    hub.enabled = true;
+    hub.sdkAvailable = true;
+    hub.enabled = api.embedded === true;
     readHubPreferences();
-    applyAudioPreferences();
 
-    try {
-      const scores = window.parent.MiniHubAuth && window.parent.MiniHubAuth.scores;
-      if (!scores || typeof scores.watchBest !== "function") {
-        return;
-      }
-
-      const stopWatching = scores.watchBest(GAME_ID, value => {
-        const score = typeof value === "number"
-          ? value
-          : Number(value && (value.score ?? value.bestScore ?? value.value));
-        if (Number.isFinite(score)) {
-          hub.bestScore = Math.max(0, Math.floor(score));
-          renderHUD();
+    if (typeof api.board === "function") {
+      try {
+        hub.board = api.board(GAME_ID, {
+          top: 5,
+          onUpdate(boardState) {
+            hub.boardState = boardState || hub.boardState;
+            renderHUD();
+          }
+        });
+        if (hub.board && hub.board.state) {
+          hub.boardState = hub.board.state;
         }
-      });
-      if (typeof stopWatching === "function") {
-        hub.unsubscribe = stopWatching;
+      } catch {
+        hub.board = null;
       }
-    } catch {
-      // MiniHub 未提供分數服務時，保留本機模式。
+    }
+
+    if (typeof api.onPause === "function") {
+      api.onPause(pause);
+    } else {
+      window.MiniHubPause = pause;
+    }
+    window.MiniHubPause = pause; // 相容既有 MiniHub 大廳的暫停呼叫點。
+
+    if (typeof api.onChange === "function") {
+      hub.unsubscribe = api.onChange(() => {
+        readHubPreferences();
+        applyAudioPreferences();
+        renderHUD();
+      });
+    }
+
+    if (typeof api.onRestart === "function") {
+      api.onRestart(requestStartSession);
     }
   }
 
   function submitScore(score) {
-    if (!hub.enabled || !Number.isFinite(score) || score <= hub.bestScore || hub.submitted) {
+    const value = Math.floor(Number(score));
+    if (!hub.board || !hub.boardState.logged || !Number.isFinite(value) || value <= 0) {
       return;
     }
-
-    try {
-      const scores = window.parent.MiniHubAuth && window.parent.MiniHubAuth.scores;
-      if (!scores || typeof scores.saveScore !== "function") {
-        return;
-      }
-
-      hub.submitted = true;
-      const result = scores.saveScore(GAME_ID, score, {
-        rank: 0,
-        name: state.nickname
-      });
-      if (result && typeof result.catch === "function") {
-        result.catch(() => {
-          hub.submitted = false;
-        });
-      }
-      hub.bestScore = score;
-    } catch {
-      hub.submitted = false;
-    }
+    // MiniHub.board 會檢查個人最佳，只把較佳成績寫入雲端；本遊戲不另存本機分數。
+    hub.board.submit(value);
   }
 
   function pause() {
@@ -686,7 +690,77 @@
   }
 
   function getBestScore() {
-    return Math.max(state.bestScore, hub.bestScore);
+    return hub.boardState.logged ? Math.max(0, Math.floor(Number(hub.boardState.best) || 0)) : 0;
+  }
+
+  function renderRanking() {
+    const boardState = hub.boardState;
+    const bestScore = getBestScore();
+    const bestEl = $("ranking-best");
+    const playerEl = $("ranking-player-name");
+    const body = $("ranking-table-body");
+    if (bestEl) bestEl.innerHTML = `${bestScore} <em>步</em>`;
+    if (playerEl) playerEl.textContent = boardState.logged
+      ? (boardState.myName || "MiniHub 玩家")
+      : "登入 MiniHub 後即可記錄雲端成績";
+    if (!body) return;
+
+    body.replaceChildren();
+    const addRow = (rank, name, score, note, isMe) => {
+      const row = document.createElement("div");
+      row.className = "ranking-table-row" + (isMe ? " is-me" : "");
+      const rankEl = document.createElement("span");
+      rankEl.className = "rank-number";
+      rankEl.textContent = String(rank);
+      const player = document.createElement("span");
+      player.className = "rank-player";
+      const avatar = document.createElement("span");
+      avatar.className = "mini-avatar";
+      avatar.textContent = isMe ? "🐥" : "🎮";
+      const playerName = document.createElement("span");
+      playerName.textContent = name || "MiniHub 玩家";
+      const sub = document.createElement("small");
+      sub.textContent = note || "MiniHub 雲端紀錄";
+      player.append(avatar, playerName, sub);
+      const scoreEl = document.createElement("strong");
+      scoreEl.textContent = score > 0 ? String(score) : "—";
+      row.append(rankEl, player, scoreEl);
+      body.appendChild(row);
+    };
+
+    if (!boardState.supported) {
+      addRow("—", "尚未連接 MiniHub 排行榜", 0, "合併時需在 js/games.js 登記 daily-crossing", false);
+    } else if (!boardState.logged) {
+      addRow("—", "登入 MiniHub 後即可參與", 0, "訪客成績不會儲存在本機", false);
+    } else if (!boardState.rankOn) {
+      addRow("—", "目前未加入公開排行榜", 0, "個人最佳仍會同步至雲端", false);
+    } else if (boardState.top && boardState.top.length) {
+      boardState.top.forEach((entry, index) => {
+        addRow(`#${index + 1}`, entry.name || "MiniHub 玩家", entry.score, "MiniHub 雲端排行榜", entry.uid === boardState.uid);
+      });
+      const ownEntry = boardState.top.some(entry => entry.uid === boardState.uid);
+      if (!ownEntry && bestScore > 0) {
+        const gap = document.createElement("div");
+        gap.className = "ranking-table-row ranking-table-gap";
+        gap.textContent = "⋯";
+        body.appendChild(gap);
+        addRow(boardState.myRank ? `#${boardState.myRank}` : "#?", boardState.myName || "我", bestScore, "我的雲端最佳紀錄", true);
+      }
+    } else {
+      addRow("—", "目前還沒有排行榜紀錄", 0, "完成一局後就能挑戰排行", false);
+    }
+
+    const note = $("cloud-ranking-note");
+    if (!note) return;
+    if (!boardState.supported) {
+      note.textContent = "此遊戲已預留 MiniHub SDK 介面；合併時需在 MiniHub/js/games.js 登記 daily-crossing 排行榜規格。";
+    } else if (!boardState.logged) {
+      note.textContent = "登入 MiniHub 後，個人最高步數與排行榜才會同步雲端；訪客分數不會寫入本機。";
+    } else if (!boardState.rankOn) {
+      note.textContent = "個人最佳已連接 MiniHub 雲端；目前依照帳戶隱私設定，不公開加入排行榜。";
+    } else {
+      note.textContent = "個人最佳與排行榜皆由 MiniHub 雲端管理；本遊戲不會在本機保存分數。";
+    }
   }
 
   function getCharacter(characterId) {
@@ -701,17 +775,13 @@
     elements.sfxToggle.setAttribute("aria-checked", String(effectiveEnabled));
     elements.sfxToggle.setAttribute("aria-label", effectiveEnabled ? "關閉介面音效" : "開啟介面音效");
     $("hub-audio-note").textContent = hub.preferences.mute
-      ? "MiniHub 目前為靜音狀態，音效會依照大廳設定停用。"
-      : "音效會遵守 MiniHub 的靜音與音效偏好設定。";
+      ? "MiniHub 目前為靜音狀態，遊戲音效會依照大廳設定停用。"
+      : "在 MiniHub 內會同步大廳音效開關與音量；獨立開啟時使用本頁設定。";
   }
 
   function renderHUD() {
     const characterCount = CHARACTERS.length;
     const bestScore = getBestScore();
-    $("ranking-best").innerHTML = `${bestScore} <em>分</em>`;
-    $("ranking-player-name").textContent = state.nickname;
-    $("ranking-row-name").textContent = state.nickname;
-    $("ranking-row-score").textContent = String(bestScore);
     $("today-label").textContent = getDateKey().replaceAll("-", "/");
     $("settings-characters").textContent = String(characterCount);
     $("settings-best").textContent = String(bestScore);
@@ -721,10 +791,8 @@
     $("session-score").textContent = String(state.sessionScore);
     $("result-mode").textContent = MODES[state.selectedMode].name;
     $("result-character").textContent = getCharacter(state.selectedCharacter).name;
-    $("cloud-ranking-note").textContent = hub.enabled
-      ? "已連接 MiniHub 分數服務時，這裡會顯示雲端最高分。"
-      : "目前為獨立開啟模式，排行榜顯示本機紀錄。";
     $("mission-complete-count").textContent = `${getCompletedMissionCount()} / ${MISSIONS.length}`;
+    renderRanking();
     renderDock();
   }
 
@@ -958,12 +1026,29 @@
     showToast("任務完成！冒險進度已更新。");
   }
 
+  async function requestStartSession() {
+    if (startRequestPending || state.activeSession) return;
+    startRequestPending = true;
+    let allowed = true;
+    try {
+      const api = window.MiniHub;
+      if (api && typeof api.requestNext === "function") {
+        allowed = await api.requestNext();
+      }
+    } catch {
+      // SDK 暫時不可用時仍可開始遊戲；成績依 board 狀態決定是否送出。
+      allowed = true;
+    } finally {
+      startRequestPending = false;
+    }
+    if (allowed) startSession();
+  }
+
   function startSession() {
     state.activeSession = true;
     state.sessionTheme = state.selectedTheme;
     state.isPaused = false;
     state.sessionScore = 0;
-    hub.submitted = false;
     game.over = false;
     elements.pauseOverlay.hidden = true;
     elements.resultOverlay.hidden = true;
@@ -989,8 +1074,6 @@
   }
 
   function saveSessionScore() {
-    state.bestScore = Math.max(state.bestScore, state.sessionScore);
-    saveState();
     submitScore(state.sessionScore);
   }
 
@@ -1010,6 +1093,7 @@
     elements.pauseOverlay.hidden = true;
     elements.pauseButton.disabled = true;
     const previousBest = getBestScore();
+    const canRecordCloudBest = hub.boardState.logged;
     saveSessionScore();
 
     let info = END_REASONS[reason] || END_REASONS.car;
@@ -1027,7 +1111,7 @@
       : null;
     $("result-score").textContent = String(state.sessionScore);
     const newBestEl = $("result-newbest");
-    if (newBestEl) newBestEl.hidden = !(state.sessionScore > previousBest && state.sessionScore > 0);
+    if (newBestEl) newBestEl.hidden = !(canRecordCloudBest && state.sessionScore > previousBest && state.sessionScore > 0);
     $("result-best").textContent = String(getBestScore());
     $("result-reason-icon").textContent = info.icon;
     $("result-reason").textContent = info.label;
@@ -1036,7 +1120,7 @@
     sound.critter(state.selectedCharacter, 1);
     const failDetail = { car: game.hitCar ? game.hitCar.kind : "", lava: info === LAVA_END[reason] };
     window.setTimeout(() => sound.fail(reason, failDetail), 450);
-    if (previousBest > 0 && state.sessionScore > previousBest) {
+    if (canRecordCloudBest && state.sessionScore > previousBest) {
       window.setTimeout(() => sound.record(), 1500);
     }
   }
@@ -1113,7 +1197,7 @@
   }
 
   function handleResetData() {
-    const confirmed = window.confirm("確定要重設角色選擇、設定與紀錄嗎？此動作無法復原。");
+    const confirmed = window.confirm("確定要重設角色選擇與本機偏好設定嗎？MiniHub 雲端成績不會刪除。");
     if (confirmed) {
       resetSavedState();
     }
@@ -5498,7 +5582,11 @@
 
   // ===== 天氣環境音：只在遊戲進行中播放，暫停／結束／切到背景就停 =====
   function musicAllowed() {
-    return state.settings.sfx && !hub.preferences.mute && (!hub.enabled || hub.preferences.music);
+    const api = window.MiniHub;
+    const allowedByHub = api && typeof api.musicOn === "function"
+      ? api.musicOn()
+      : (!hub.enabled || hub.preferences.music);
+    return state.settings.sfx && !hub.preferences.mute && allowedByHub;
   }
 
   function currentThemeId() {
@@ -5867,7 +5955,7 @@
     switch (actionButton.dataset.action) {
       case "start-game":
       case "restart-session":
-        startSession();
+        requestStartSession();
         break;
       case "toggle-sfx":
         toggleSound();
@@ -5938,7 +6026,7 @@
       const homeView = $("view-home");
       if (homeView && !homeView.hidden) {
         event.preventDefault();
-        startSession();
+        requestStartSession();
       }
     }
   }
@@ -5947,22 +6035,21 @@
     sound.ambienceStop();
     stopGameBoard();
     stopLobbyDemo();
-    submitScore(state.sessionScore);
+    if (state.activeSession) submitScore(state.sessionScore);
     if (typeof hub.unsubscribe === "function") {
-      try {
-        hub.unsubscribe();
-      } catch {
-        // 離開頁面時忽略取消監聽的錯誤。
-      }
+      try { hub.unsubscribe(); } catch { /* 離開頁面時忽略取消監聽的錯誤。 */ }
+    }
+    if (hub.board && typeof hub.board.destroy === "function") {
+      try { hub.board.destroy(); } catch { /* 離開頁面時忽略清理錯誤。 */ }
     }
   }
 
   // 啟動
   function initialize() {
     loadSavedState();
+    initMiniHub();
     readHubPreferences();
     applyAudioPreferences();
-    initMiniHub();
     renderAll();
     showView("home");
 

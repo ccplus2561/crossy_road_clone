@@ -4,6 +4,19 @@
   let audioContext = null;
   let enabled = true;
 
+  // MiniHub 會依大廳的音效／音樂音量即時調整 gain；獨立執行時直接輸出到裝置。
+  function audioOutput(context, kind) {
+    try {
+      const api = window.MiniHub;
+      if (api && typeof api.volume === "function") {
+        return api.volume(context, kind);
+      }
+    } catch {
+      // SDK 音量節點不可用時，回退到一般音訊輸出。
+    }
+    return context.destination;
+  }
+
   function getAudioContext() {
     if (!audioContext) {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -42,7 +55,7 @@
       gain.gain.exponentialRampToValueAtTime(Math.max(volume, 0.0002), startAt + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
       oscillator.connect(gain);
-      gain.connect(context.destination);
+      gain.connect(audioOutput(context, "sfx"));
       oscillator.start(startAt);
       oscillator.stop(stopAt + 0.015);
       oscillator.onended = () => {
@@ -521,7 +534,7 @@
       }
       const bus = context.createGain();
       bus.gain.value = Math.max(0.05, Math.min(1, volume)) * 0.2;
-      bus.connect(context.destination);
+      bus.connect(audioOutput(context, "sfx"));
       AMBIENT[kind](bus);
       window.setTimeout(() => {
         try { bus.disconnect(); } catch { /* 已斷開 */ }
@@ -838,7 +851,7 @@
       ambience.master = context.createGain();
       ambience.master.gain.setValueAtTime(0.0001, context.currentTime);
       ambience.master.gain.linearRampToValueAtTime(AMBIENCE_VOLUME, context.currentTime + 1.2);
-      ambience.master.connect(context.destination);
+      ambience.master.connect(audioOutput(context, "music"));
       ambience.layers = buildAmbience(context, ambience.master);
       ambience.on = true;
       ambience.nextEvent = {};
@@ -1336,7 +1349,7 @@
       }
       const bus = context.createGain();
       bus.gain.value = Math.max(0.2, Math.min(1, volume)) * 0.22;
-      bus.connect(context.destination);
+      bus.connect(audioOutput(context, "sfx"));
       CRITTER[id](bus);
       window.setTimeout(() => {
         try { bus.disconnect(); } catch { /* 已斷開 */ }
@@ -1359,7 +1372,7 @@
       }
       const bus = context.createGain();
       bus.gain.value = Math.max(0.1, Math.min(1, volume)) * 0.32;
-      bus.connect(context.destination);
+      bus.connect(audioOutput(context, "sfx"));
       AMBIENT.crossing(bus);
       window.setTimeout(() => {
         try { bus.disconnect(); } catch { /* 已斷開 */ }
@@ -1380,7 +1393,7 @@
       }
       const bus = context.createGain();
       bus.gain.value = Math.max(0.4, Math.min(1, volume)) * 0.42;
-      bus.connect(context.destination);
+      bus.connect(audioOutput(context, "sfx"));
       AMBIENT[kind](bus);
       window.setTimeout(() => {
         try { bus.disconnect(); } catch { /* 已斷開 */ }
@@ -1402,7 +1415,7 @@
       }
       const bus = context.createGain();
       bus.gain.value = level;
-      bus.connect(context.destination);
+      bus.connect(audioOutput(context, "sfx"));
       build(bus);
       window.setTimeout(() => {
         try { bus.disconnect(); } catch { /* 已斷開 */ }
