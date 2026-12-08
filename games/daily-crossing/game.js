@@ -460,6 +460,8 @@
     overAt: 0,
     hitCar: null,
     themeSeed: 0,
+    mapSalt: 0,
+    plan: null,
     width: 0,
     height: 0,
     pixelRatio: 1,
@@ -1198,8 +1200,76 @@
 
   // 小雞過馬路：畫布繪製、車輛移動與鏡頭跟隨。
   function randomForRow(seed) {
-    const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+    // mapSalt 每局開局重新抽一次，讓同一排 z 在不同局長得不一樣。
+    const value = Math.sin((seed + game.mapSalt) * 127.1 + 311.7) * 43758.5453;
     return value - Math.floor(value);
+  }
+
+  // 地圖版面：每個主題有自己的地形個性（陸地／水面／馬路／鐵道的比例與連續排數），
+  // 而且每局用新的亂數重新抽，不再只是換皮膚。
+  // w = 抽中機率權重，run = 連續排數範圍 [最少, 最多]，maxDanger = 連續危險排數上限（之後一定給一排陸地）。
+  const THEME_LAYOUT = {
+    classic:   { types: { land: "grass", water: "river", road: "road" }, w: { land: 3, water: 1.2, road: 4 }, run: { land: [1, 2], water: [1, 2], road: [1, 3] }, maxDanger: 6 },
+    polar:     { types: { land: "snow", water: "water", road: "road" }, w: { land: 3, water: 3.5, road: 2 }, run: { land: [1, 2], water: [2, 4], road: [1, 2] }, maxDanger: 5 },
+    desert:    { types: { land: "sand", road: "road" }, w: { land: 2, road: 5 }, run: { land: [1, 2], road: [2, 5] }, maxDanger: 6 },
+    city:      { types: { land: "pave", road: "road" }, w: { land: 2.5, road: 5 }, run: { land: [1, 1], road: [2, 4] }, maxDanger: 5 },
+    island:    { types: { land: "sand", water: "water", road: "road" }, w: { land: 3.5, water: 3, road: 1.5 }, run: { land: [1, 3], water: [2, 3], road: [1, 2] }, maxDanger: 5 },
+    japan:     { types: { land: "garden", water: "river", road: "road", rail: "rail" }, w: { land: 3, water: 1.5, road: 2.5, rail: 1.5 }, run: { land: [1, 3], water: [1, 2], road: [1, 2], rail: [1, 1] }, maxDanger: 5 },
+    jungle:    { types: { land: "grass", water: "river", road: "road" }, w: { land: 3, water: 4, road: 1 }, run: { land: [1, 2], water: [2, 4], road: [1, 1] }, maxDanger: 5 },
+    volcano:   { types: { land: "sand", water: "water", road: "road" }, w: { land: 2, water: 4, road: 2 }, run: { land: [1, 1], water: [2, 3], road: [1, 2] }, maxDanger: 4 },
+    jurassic:  { types: { land: "grass", water: "river", road: "road" }, w: { land: 3, water: 2, road: 3 }, run: { land: [1, 3], water: [1, 3], road: [1, 3] }, maxDanger: 5 },
+    halloween: { types: { land: "grass", water: "river", road: "road" }, w: { land: 4.5, water: 1.5, road: 3 }, run: { land: [1, 3], water: [1, 1], road: [1, 2] }, maxDanger: 6 },
+    xmas:      { types: { land: "snow", water: "river", road: "road" }, w: { land: 4, water: 1.5, road: 3 }, run: { land: [2, 3], water: [1, 2], road: [1, 2] }, maxDanger: 5 }
+  };
+
+  // 小型亂數產生器（每局用新的種子，產生的地圖才會每局不同）。
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // 依序規劃第 z 排是「陸地／水面／馬路／鐵道」；結果存在這局的 plan 裡，所以同一局內固定不變。
+  function planKind(z) {
+    const plan = game.plan;
+    while (plan.kinds.length <= z) {
+      const zz = plan.kinds.length;
+      const lay = THEME_LAYOUT[getRowTheme(zz)] || THEME_LAYOUT.classic;
+      if (plan.runLeft <= 0) {
+        let pick;
+        if (zz <= 0) {
+          pick = "land";
+        } else if (plan.danger >= lay.maxDanger) {
+          pick = "land";
+        } else {
+          // 不連續抽到同一種地形，抽籤權重依主題而不同。
+          let total = 0;
+          for (const k of Object.keys(lay.w)) if (k !== plan.runKind) total += lay.w[k];
+          let r = plan.rng() * total;
+          pick = "land";
+          for (const k of Object.keys(lay.w)) {
+            if (k === plan.runKind) continue;
+            r -= lay.w[k];
+            if (r <= 0) { pick = k; break; }
+          }
+        }
+        const range = lay.run[pick] || [1, 1];
+        plan.runKind = pick;
+        plan.runLeft = range[0] + Math.floor(plan.rng() * (range[1] - range[0] + 1));
+      }
+      // 規劃中途主題換了：這個主題沒有的地形改成馬路／陸地。
+      let kind = plan.runKind;
+      if (!lay.types[kind]) kind = lay.types.road ? "road" : "land";
+      plan.kinds.push(kind);
+      plan.runLeft -= 1;
+      plan.danger = kind === "land" ? 0 : plan.danger + 1;
+    }
+    return plan.kinds[z];
   }
 
   function getRowTheme(z) {
@@ -1266,32 +1336,9 @@
     }
 
     const theme = getRowTheme(z);
-    const roll = randomForRow(z + 19);
-    let type = "road";
-
-    if (theme === "classic") {
-      type = z <= 0 ? "grass" : roll < 0.15 ? "river" : (z % 6 === 0 || roll > 0.62 ? "grass" : "road");
-    } else if (theme === "polar") {
-      type = z <= 0 ? "snow" : roll < 0.27 ? "water" : roll < 0.57 ? "snow" : "road";
-    } else if (theme === "japan") {
-      type = z <= 0 ? "garden" : roll < 0.12 ? "river" : roll < 0.24 ? "rail" : roll < 0.55 ? "garden" : "road";
-    } else if (theme === "island") {
-      type = z <= 0 ? "sand" : roll < 0.27 ? "water" : roll < 0.6 ? "sand" : "road";
-    } else if (theme === "jungle") {
-      type = z <= 0 ? "grass" : roll < 0.27 ? "river" : roll < 0.6 ? "grass" : "road";
-    } else if (theme === "volcano") {
-      type = z <= 0 ? "sand" : roll < 0.27 ? "water" : roll < 0.6 ? "sand" : "road";
-    } else if (theme === "jurassic") {
-      type = z <= 0 ? "grass" : roll < 0.24 ? "river" : roll < 0.58 ? "grass" : "road";
-    } else if (theme === "halloween") {
-      type = z <= 0 ? "grass" : roll < 0.22 ? "river" : roll < 0.58 ? "grass" : "road";
-    } else if (theme === "xmas") {
-      type = z <= 0 ? "snow" : roll < 0.24 ? "river" : roll < 0.58 ? "snow" : "road";
-    } else if (theme === "city") {
-      type = z <= 0 || z % 5 === 0 || roll < 0.48 ? "pave" : "road";
-    } else {
-      type = z <= 0 || z % 5 === 0 || roll < 0.62 ? "sand" : "road";
-    }
+    const layout = THEME_LAYOUT[theme] || THEME_LAYOUT.classic;
+    const kind = z <= 0 ? "land" : planKind(z);
+    const type = layout.types[kind] || layout.types.land;
 
     const row = { z, theme, type, cars: [], platforms: [], walkers: [] };
 
@@ -1466,6 +1513,9 @@
     game.shake = 0;
     game.fxLast = 0;
     game.themeSeed = Math.floor(Math.random() * 100000);
+    // 每局開局重新產生地圖：新的鹽值 + 新的地形規劃。
+    game.mapSalt = Math.random() * 1000 + 0.137;
+    game.plan = { kinds: [], rng: makeRng(Math.floor(Math.random() * 4294967296)), runKind: "", runLeft: 0, danger: 0 };
     game.weather = null;
     game.px = null;
     game.windX = 0;
